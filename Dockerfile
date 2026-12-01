@@ -15,6 +15,7 @@ RUN mkdir src \
 COPY src ./src
 COPY database ./database
 COPY resources ./resources
+COPY lang ./lang
 # COPY したファイルの更新時刻はダミーより古いことがあり、そのままだと再ビルドされない。
 RUN touch src/main.rs src/lib.rs \
  && cargo build --release --locked \
