@@ -32,6 +32,7 @@ pub const REPORTS_TO_HIDE: u64 = 3;
 const RESERVED: &[&str] = &[
     "shorten",
     "go",
+    "check",
     "new",
     "og.png",
     "up",

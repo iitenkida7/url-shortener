@@ -497,7 +497,11 @@ pub async fn new_room(
 
 /// 入力された言葉（`clk.jp/` や `/` が付いていても可）。空なら None。
 fn wanted_code(input: &Input) -> Option<String> {
-    let raw = input.text("code")?;
+    normalize_code(&input.text("code")?)
+}
+
+/// 入力された言葉から `https://clk.jp/` などを外す。空なら None。
+fn normalize_code(raw: &str) -> Option<String> {
     let raw = raw.trim();
     let raw = raw
         .strip_prefix("https://")
@@ -508,6 +512,70 @@ fn wanted_code(input: &Input) -> Option<String> {
         .unwrap_or(raw)
         .trim_start_matches('/');
     (!raw.is_empty()).then(|| raw.to_owned())
+}
+
+/// 言葉が使えるか。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Availability {
+    /// まだ誰も使っていない（期限切れの空き部屋も含む）。
+    Free,
+    /// 自分が確保した空き部屋。
+    Yours,
+    /// もう使われている（中身がある、誰かが確保中、短縮 URL）。
+    Taken,
+}
+
+pub async fn availability(code: &str, visitor: &str) -> laravel::Result<Availability> {
+    Ok(match room_link(code).await? {
+        None if Link::find_by_code(code).await?.is_none() => Availability::Free,
+        None => Availability::Taken,
+        Some((_, room)) if room.is_empty() && rules::is_owner(&room, visitor) => {
+            Availability::Yours
+        }
+        Some((_, room)) if room.is_empty() && room.claim_expired() => Availability::Free,
+        Some(_) => Availability::Taken,
+    })
+}
+
+#[derive(Deserialize)]
+pub struct CheckQuery {
+    /// 部屋をつくる画面（`f[code]`）と、トップの「部屋をのぞく」（`code`）の両方から来る。
+    #[serde(rename = "f[code]", default)]
+    form_code: String,
+    #[serde(default)]
+    code: String,
+    /// `peek`：トップの「部屋をのぞく」（埋まっていても中を見られる）。
+    #[serde(default)]
+    ctx: String,
+}
+
+/// `GET /check`：言葉が空いているかを入力中に返す（htmx で差し替える小さな HTML）。
+pub async fn check(
+    session: Session,
+    laravel::axum::extract::Query(query): laravel::axum::extract::Query<CheckQuery>,
+) -> laravel::Result<laravel::view::View> {
+    let raw = if query.form_code.is_empty() {
+        query.code
+    } else {
+        query.form_code
+    };
+    let code = normalize_code(&raw);
+    let status = match &code {
+        None => "blank",
+        Some(code) if !rules::valid_code(code) => "invalid",
+        Some(code) => match availability(code, &rules::visitor(&session)).await? {
+            Availability::Free => "free",
+            Availability::Yours => "yours",
+            Availability::Taken => "taken",
+        },
+    };
+    let code = code.unwrap_or_default();
+    let peek = query.ctx == "peek";
+    Ok(view(
+        "rooms.partials.code_status",
+        data! { status, code, peek },
+    ))
 }
 
 /// `POST /new/{plugin}`：中身を検証してから部屋をつくり、置いて鍵をかける。
@@ -535,17 +603,10 @@ pub async fn create_room(
         None => Link::generate_code().await?,
     };
 
-    // その言葉が使えるか（まだ無い、または自分が確保した空き部屋・期限切れの空き部屋なら使える）。
-    let existing = room_link(&code).await?;
-    let usable = match &existing {
-        None => Link::find_by_code(&code).await?.is_none(),
-        Some((_, room)) => {
-            room.is_empty() && (rules::is_owner(room, &visitor) || room.claim_expired())
-        }
-    };
-    if !usable {
+    if availability(&code, &visitor).await? == Availability::Taken {
         invalid!(code => t("That word is already taken. Try another one!"));
     }
+    let existing = room_link(&code).await?;
 
     // 中身を全部検証してから部屋をつくる（入力ミスで空き部屋を残さない）。
     let placement = validate_placement(&settings, &input, locale, &ip_hash).await?;

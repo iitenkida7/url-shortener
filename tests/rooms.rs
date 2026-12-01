@@ -660,3 +660,37 @@ async fn first_come_rooms_open_for_the_first_n_people(app: Application) {
         .await
         .assert_redirect_back_with_errors(&["open_limit"]);
 }
+
+#[laravel::test]
+async fn the_word_check_says_free_taken_or_yours(app: Application) {
+    app.get("/check?f%5Bcode%5D=brand-new")
+        .await
+        .assert_ok()
+        .assert_see(r#"data-status="free""#)
+        .assert_see("clk.jp/brand-new is free!");
+
+    let owner = claim(&app, "/mine-now").await;
+    app.get("/check?code=mine-now")
+        .with_cookies_from(&owner)
+        .await
+        .assert_see(r#"data-status="yours""#);
+    app.get("/check?code=https://clk.jp/mine-now")
+        .header("user-agent", BROWSER)
+        .await
+        .assert_see(r#"data-status="taken""#)
+        .assert_see("already taken");
+
+    app.get("/check?code=mine-now&ctx=peek")
+        .header("user-agent", BROWSER)
+        .await
+        .assert_see("Take a peek");
+    app.get("/check?code=a%2Fb")
+        .await
+        .assert_see(r#"data-status="invalid""#);
+    app.get("/check?code=check")
+        .await
+        .assert_see(r#"data-status="invalid""#);
+    app.get("/check").await.assert_see(r#"data-status="blank""#);
+    // 確かめるだけでは部屋はできない
+    assert!(Link::find_by_code("brand-new").await.unwrap().is_none());
+}

@@ -29,10 +29,11 @@
       <label class="sr-only" for="code">{{ __("Room name") }}</label>
       <div class="flex h-14 items-center rounded-full border-2 border-transparent bg-field pl-5 focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/20">
         <span class="shrink-0 text-[17px] font-black text-[#b9a3c2]">clk.jp/</span>
-        <input id="code" name="f[code]" maxlength="32" placeholder="{{ __("any word (blank = random)") }}" spellcheck="false" autocapitalize="off" autocorrect="off"
+        <input id="code" name="f[code]" maxlength="32" value="{{ old('f.code') or '' }}" hx-get="/check" hx-trigger="input changed delay:250ms, load" hx-target="#code-status" hx-swap="outerHTML" hx-sync="this:replace" placeholder="{{ __("any word (blank = random)") }}" spellcheck="false" autocapitalize="off" autocorrect="off"
                class="h-full min-w-0 flex-1 bg-transparent pr-4 text-[18px] font-black text-[#3a1d48] outline-none placeholder:font-bold placeholder:text-[#d4c2da]">
       </div>
-      <p class="mt-2 text-xs text-muted">{{ __("Japanese works too. First come, first served — if it's taken, try another word.") }}</p>
+      {% set status = "blank" %}{% include "rooms.partials.code_status" %}
+      <p class="mt-1 text-xs text-muted">{{ __("Japanese works too. First come, first served — if it's taken, try another word.") }}</p>
     </div>
 
     <button class="btn btn-primary mt-7 h-14 w-full text-[17px]" type="submit">{{ __("Create it") }}</button>

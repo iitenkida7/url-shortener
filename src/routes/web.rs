@@ -21,6 +21,10 @@ pub fn routes(route: &mut Router, settings: &Shortener) {
             route.get("/og.png", og::site);
             route.get("/{code}/og.png", og::room);
             route.get("/go", rooms::go);
+            // 言葉が空いているかを入力中に確かめる（htmx）。
+            route
+                .get("/check", rooms::check)
+                .middleware(Throttle::per_minute(per_minute.saturating_mul(3)).bucket("check"));
             // やりたいことから始める：/new/letter など。
             route.get("/new/{plugin}", rooms::new_room);
             route.post("/new/{plugin}", rooms::create_room);
