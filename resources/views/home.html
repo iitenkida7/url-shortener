@@ -43,8 +43,8 @@
       <p class="mt-1 mb-4 text-sm text-muted">{{ __("Open clk.jp/your-word. If nobody has opened it yet, it's yours.") }}</p>
     <form class="mx-auto max-w-[620px]" method="get" action="/go" autocomplete="off">
       <label class="sr-only" for="code">{{ __("Room name") }}</label>
-      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-2 sm:rounded-full sm:border-2 sm:border-line sm:bg-white sm:p-2 sm:focus-within:border-accent sm:focus-within:ring-4 sm:focus-within:ring-accent/20">
-        <div class="flex h-16 min-w-0 flex-1 items-center rounded-full border-2 border-line bg-white pl-5 focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/20 sm:h-12 sm:border-0 sm:shadow-none sm:focus-within:ring-0">
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-2 sm:rounded-full sm:border-2 sm:border-transparent sm:bg-field sm:p-2 sm:focus-within:border-accent sm:focus-within:ring-4 sm:focus-within:ring-accent/20">
+        <div class="flex h-16 min-w-0 flex-1 items-center rounded-full border-2 border-transparent bg-field pl-5 focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/20 sm:h-12 sm:border-0 sm:bg-transparent sm:shadow-none sm:focus-within:ring-0">
           <span class="shrink-0 text-[18px] font-black text-[#b9a3c2]">clk.jp/</span>
           <input id="code" name="code" required maxlength="32" placeholder="{{ __("any word") }}" spellcheck="false" autocapitalize="off" autocorrect="off" enterkeyhint="go"
                  class="h-full min-w-0 flex-1 bg-transparent pr-4 text-[19px] font-black text-[#3a1d48] outline-none placeholder:font-bold placeholder:text-[#d4c2da]">
@@ -125,7 +125,7 @@
       <p class="mx-auto mt-2 max-w-[32em] text-sm text-pretty text-ink-2">{{ __("Paste a link and hit the button. Add :plus to the end of your short link to see clicks and referrers — any time, for anyone.", plus='<code class="rounded-md bg-accent-soft px-1.5 py-px font-mono font-bold text-accent">+</code>') | safe }}</p>
     {# htmx：送信すると #generator だけを差し替える。JS が無効でも通常の POST で動く。 #}
     <div id="generator" class="mx-auto mt-6 max-w-[680px] text-left">
-      <form class="sm:flex sm:items-center sm:gap-2 sm:rounded-full sm:border-2 sm:border-line sm:bg-white sm:p-2
+      <form class="sm:flex sm:items-center sm:gap-2 sm:rounded-full sm:border-2 sm:border-transparent sm:bg-field sm:p-2
                    sm:focus-within:border-accent sm:focus-within:ring-4 sm:focus-within:ring-accent/20"
             method="post" action="/shorten" autocomplete="off"
             hx-post="/shorten" hx-target="#generator" hx-select="#generator" hx-swap="outerHTML" hx-disabled-elt="find button">
@@ -139,10 +139,10 @@
             <svg class="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-[#b9a3c2]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M9.5 14.5a3.5 3.5 0 0 1 0-5l2.5-2.5a3.5 3.5 0 0 1 5 5l-1.2 1.2M14.5 9.5a3.5 3.5 0 0 1 0 5L12 17a3.5 3.5 0 0 1-5-5l1.2-1.2"/></svg>
           <input id="url" type="text" name="url" inputmode="url" value="{{ old('url') }}" placeholder="{{ __("Paste a long URL") }}"
                  required maxlength="2048" spellcheck="false" autocapitalize="off" autocorrect="off" enterkeyhint="go" 
-                 {# 入力欄はダークモードでも白（入力する場所だと一目で分かるように）。iOS がズームしないよう 16px 以上。 #}
-                 class="block h-14 w-full rounded-full border-2 border-line bg-white pr-4 pl-12 text-[17px] text-[#3a1d48] outline-none
+                 {# 入力欄は薄いグレーの面（入力する場所だと一目で分かるように）。iOS がズームしないよう 16px 以上。 #}
+                 class="block h-14 w-full rounded-full border-2 border-transparent bg-field pr-4 pl-12 text-[17px] text-[#3a1d48] outline-none
                         placeholder:text-[#b9a3c2] focus:border-accent focus:ring-4 focus:ring-accent/20
-                        sm:h-12 sm:border-0 sm:shadow-none sm:focus:ring-0">
+                        sm:h-12 sm:border-0 sm:bg-transparent sm:shadow-none sm:focus:ring-0">
           </div>
           <button class="btn btn-primary h-14 w-full px-7 text-[17px] sm:h-12 sm:w-auto" type="submit">
             <svg class="htmx-indicator animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9" stroke-linecap="round"/></svg>
