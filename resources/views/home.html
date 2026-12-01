@@ -26,7 +26,7 @@
   .shorten { max-width: 720px; margin: 36px auto 0; padding: 10px; text-align: left; }
   .shorten-row { display: flex; gap: 10px; }
   .shorten input[type=text] {
-    flex: 1; min-width: 0; height: 60px; padding: 0 18px; border: 0; outline: 0; border-radius: 12px;
+    flex: 1; min-width: 0; height: 60px; padding: 0 18px; text-align: left; border: 0; outline: 0; border-radius: 12px;
     background: transparent; color: var(--ink); font: inherit; font-size: 17px;
   }
   .shorten input[type=text]::placeholder { color: var(--muted); }
@@ -138,7 +138,7 @@
       </div>
       <div class="shorten-row">
         <label class="sr-only" for="url">短縮したいURL</label>
-        <input id="url" type="text" name="url" inputmode="url" value="{{ old('url') }}" placeholder="https://example.com/とても/長い/URL を貼り付け" autofocus required maxlength="2048" spellcheck="false" autocapitalize="off">
+        <input id="url" type="text" name="url" inputmode="url" value="{{ old('url') }}" placeholder="長いURLを貼り付け" autofocus required maxlength="2048" spellcheck="false" autocapitalize="off">
         <button class="btn btn-primary" type="submit">短くする</button>
       </div>
       {% if turnstile_site_key %}
