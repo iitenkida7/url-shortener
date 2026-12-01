@@ -56,7 +56,7 @@
       <div class="relative">
         <div class="text-4xl">🔑</div>
         <h2 class="mt-2 text-[22px] leading-snug font-black text-balance">{{ __("You found this room first!") }}</h2>
-        <p class="mt-1.5 text-pretty text-ink-2">{{ __("Put one thing inside. Once you place it, it's locked forever — nobody can change it, not even you. Place it by :time or it goes to the next person.", time=(claimed_until | date(__("%b %-d, %H:%M"), tz=tz))) }}</p>
+        <p class="mt-1.5 text-pretty text-ink-2">{{ __("Put one thing inside. Once placed, nobody can change it, not even you. Place it by :time or it goes to the next person.", time=(claimed_until | date(__("%b %-d, %H:%M"), tz=tz))) }}</p>
       </div>
     </section>
 
@@ -81,7 +81,7 @@
             <input type="hidden" name="f[plugin]" value="{{ p.id }}">
             {% include "rooms.plugins." ~ p.id ~ ".form" %}
             {% include "rooms.partials.options" %}
-            <button class="btn btn-primary mt-6 h-13 w-full text-base" type="submit">🔒 {{ __("Place it and lock the room") }}</button>
+            <button class="btn btn-primary mt-6 h-13 w-full text-base" type="submit">{{ __("Place it") }}</button>
             <p class="mt-2 text-center text-xs text-muted">{{ __("You can't change it after this.") }}</p>
           </form>
         </details>
@@ -92,7 +92,7 @@
   {% else %}
     {% if session("placed") %}
       <section class="card mb-4 border-mint bg-mint-soft px-5 py-4" style="animation: pop .4s ease">
-        <p class="font-black">🔒 {{ __("Locked! Now send this link to someone.") }}</p>
+        <p class="font-black">📮 {{ __("Placed! Only people who know this URL can see it — send it to someone.") }}</p>
         <div class="mt-3 [&_[data-share-box]]:justify-start">
           {% set share_url = short_url %}
           {% set share_text = share_teaser %}

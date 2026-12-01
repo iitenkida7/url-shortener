@@ -1,6 +1,6 @@
 # clk.jp — put anything after the slash
 
-**`clk.jp/any-word`** (Japanese works too) is a *room*. The first person to open it owns it and can put one thing inside — a letter, a voice message, a quiz, a poll, a link… Once placed, it's locked forever. First come, first served.
+**`clk.jp/any-word`** (Japanese works too) is a *room*. The first person to open it owns it and can put one thing inside — a letter, a voice message, a quiz, a poll, a link… Once placed, nobody can change it, and only people who know the URL can see it. First come, first served.
 
 It's also a free, no-sign-up URL shortener with public analytics. Built with [Laravel for Rust](https://crates.io/crates/laravel-rust) (`laravel-rust` 0.1.2) and SQLite. Live at **https://clk.jp**.
 
