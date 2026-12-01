@@ -1,1 +1,103 @@
-# url-shortener
+# clk.jp — 短縮URL & 公開アクセス解析
+
+[Laravel for Rust](https://crates.io/crates/laravel-rust)（`laravel-rust` 0.1.1）+ SQLite で動く、登録不要の URL 短縮サービス。
+
+- **`/`** — LP 兼 生成ページ。URL を貼って「短くする」だけ（`https://` は省略可）
+- **`/{code}`** — 元の URL へ 302 転送し、クリックを記録
+- **`/{code}+`** — 誰でも見られるアクセス解析（日別・時間帯・参照元・デバイス・ブラウザ・OS・言語）
+- **`/{code}/qr.svg`** — QR コード
+
+旧 [clk.jp](https://github.com/iitenkida7/clk.jp)（Laravel/PHP）の作り直し。
+
+## 乱用対策
+
+| 対策 | 内容 |
+|---|---|
+| URL ポリシー | http/https のみ。他の短縮サービス・自ドメイン・内部アドレス（localhost / プライベート IP / `.local` 等）・ID/パスワード入り URL を拒否。`BLOCKED_DOMAINS` で追加可 |
+| レート制限 | IP 単位で 1 分 5 件・1 日 50 件、サービス全体で 1 時間 600 件（環境変数で変更可） |
+| bot 対策 | ハニーポット欄、フォーム表示から 1.2 秒未満の送信を拒否、CSRF。任意で Cloudflare Turnstile |
+| 集計の汚染防止 | bot / プレビュー取得は集計から除外、同じ訪問者の連打（1 分 3 回超）は数えない |
+| プライバシー | IP は保存しない（`APP_KEY` をソルトにした不可逆ハッシュのみ） |
+| 停止 | `links:block` コマンドで即停止（410 を返す） |
+
+## ローカル開発
+
+```bash
+cp .env.example .env
+cargo run -- key:generate
+cargo run -- migrate
+cargo run            # http://127.0.0.1:8000
+cargo test
+```
+
+rustc 1.99 以上が必要。
+
+## デプロイ（Fly.io）
+
+構成は `engawa_prod` と同じ流儀：`fly.toml` + GitHub Actions（`.github/workflows/deploy.yml`）。
+SQLite をボリューム `/data` に置くので **必ず 1 インスタンス**（CI で `fly scale count 1` を強制）。
+
+### 初回セットアップ（ローカルで 1 回だけ）
+
+```bash
+fly apps create clk-jp
+fly volumes create clk_data --region nrt --size 1 --app clk-jp
+
+# シークレット（APP_KEY はセッション暗号化と IP ハッシュのソルト。変えると過去のユニーク判定がリセットされる）
+fly secrets set APP_KEY="$(cargo run -q -- key:generate --show)" --app clk-jp
+# 任意
+# fly secrets set ABUSE_CONTACT=abuse@clk.jp TURNSTILE_SITE_KEY=... TURNSTILE_SECRET_KEY=... --app clk-jp
+
+# 独自ドメイン
+fly certs add clk.jp --app clk-jp      # 表示された A / AAAA レコードを DNS に設定
+
+# デプロイ用トークン → リポジトリの Actions secret
+fly tokens create deploy -a clk-jp
+gh secret set FLY_API_TOKEN --repo iitenkida7/url-shortener
+```
+
+以降は `main` に push すると自動デプロイ（手動なら Actions → `deploy` → Run workflow）。
+デプロイ後に `https://clk-jp.fly.dev/up` と `/` を確認する。
+
+### 環境変数
+
+`fly.toml` の `[env]` に既定値あり。秘密情報は `fly secrets`。
+
+| 変数 | 既定 | 説明 |
+|---|---|---|
+| `APP_URL` | `https://clk.jp` | 短縮 URL の表示に使う公開 URL |
+| `APP_KEY` | — | **必須（secret）** |
+| `CLIENT_IP_HEADER` | `fly-client-ip` | クライアント IP のヘッダー |
+| `COUNTRY_HEADER` | なし | 国コードのヘッダー（Cloudflare 経由なら `cf-ipcountry`） |
+| `CREATE_PER_MINUTE` / `CREATE_PER_DAY` / `CREATE_GLOBAL_PER_HOUR` | 5 / 50 / 600 | レート制限 |
+| `BLOCKED_DOMAINS` | なし | 追加でブロックするドメイン（カンマ区切り） |
+| `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` | なし | 両方設定で Turnstile 有効 |
+| `ABUSE_CONTACT` | なし | 不正報告先（フッターに表示） |
+| `TRUSTED_HOSTS` | なし | `APP_URL` と `*.fly.dev` 以外に許可するホスト |
+| `DISPLAY_TIMEZONE` | `Asia/Tokyo` | 解析の日付・時間帯の基準 |
+
+## 運用
+
+```bash
+fly ssh console -C "/app/clk links:recent --limit 50"     # 最近作られたリンク
+fly ssh console -C "/app/clk links:block abc123"          # 1 件停止
+fly ssh console -C "/app/clk links:block abc123 --creator" # 同じ作成者のリンクを全停止
+fly ssh console -C "/app/clk links:block example.com --host" # 宛先ドメインごと停止
+fly ssh console -C "/app/clk links:unblock abc123"        # 解除
+fly ssh console -C "sqlite3 /data/clk.sqlite"              # 直接 SQL
+```
+
+バックアップ：`fly ssh sftp get /data/clk.sqlite`（ボリュームのスナップショットも Fly 側で日次取得される）。
+
+## 構成
+
+```
+src/main.rs        ルーティングと起動
+src/handlers.rs    LP・作成・転送・解析・QR
+src/guard.rs       乱用対策（URL ポリシー・レート制限・Turnstile・IP ハッシュ）
+src/analytics.rs   UA 判定と解析の集計
+src/commands.rs    links:block / unblock / recent
+src/models.rs      Link / Click
+database/migrations/
+resources/views/   MiniJinja テンプレート（LP・解析・410・404）
+```
