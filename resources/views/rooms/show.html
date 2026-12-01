@@ -13,7 +13,7 @@
 {% set teasers = {
   "letter": "I left you a letter 💌", "voice": "I left you a voice message 🎙", "affinity": "Check our compatibility 💘",
   "quiz": "How well do you know me? Take my quiz 🎯", "guestbook": "Write a line on the message board ✍️", "poll": "Vote please 🗳",
-  "lottery": "Come draw a lot 🎲", "omikuji": "Draw today's fortune 🔮", "cracker": "Help me celebrate 🎉",
+  "amida": "Pick a line on my amidakuji 🪜", "lottery": "Come draw a lot 🎲", "omikuji": "Draw today's fortune 🔮", "cracker": "Help me celebrate 🎉",
   "countdown": "Count down with me ⏰", "musicbox": "I made a melody for you 🎵", "url": "Open this 👀",
 } %}
 {% set share_teaser = __(teasers[plugin.id]) if (plugin and plugin.id in teasers) else __("This room is still empty. The first person to open it owns it 👀") %}

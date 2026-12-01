@@ -151,6 +151,21 @@ pub async fn room(Params(code): Params<String>) -> laravel::Result<Response> {
                 choices.join(" / "),
             )
         }
+        "amida" => {
+            let lines = data["goals"].as_array().map_or(0, Vec::len);
+            (
+                pick(ja, "AMIDAKUJI", "あみだくじ"),
+                data["title"]
+                    .as_str()
+                    .map(str::to_owned)
+                    .unwrap_or_else(|| pick(ja, "Pick a line!", "どの線にする？")),
+                pick(
+                    ja,
+                    &format!("{lines} lines. Where will you end up?"),
+                    &format!("全{lines}本。どこに着く？"),
+                ),
+            )
+        }
         "lottery" => (
             pick(ja, "LUCKY DRAW", "くじ引き"),
             pick(ja, "What will you draw?", "なにが出るかな？"),

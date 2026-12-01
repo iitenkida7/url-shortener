@@ -1,3 +1,4 @@
+//! （引退：あみだくじに統合。置いてある部屋のためだけに残す）
 //! 🎲 くじ引き：罰ゲーム・席替え・誰がおごる。1 人 1 回。「なくなり次第終了」モードでは引いた項目が減る。
 
 use rand::Rng;
@@ -25,6 +26,9 @@ impl Plugin for Lottery {
         "Make a lucky draw"
     }
     fn gated(&self) -> bool {
+        false
+    }
+    fn listed(&self) -> bool {
         false
     }
 

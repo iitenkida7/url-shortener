@@ -1,6 +1,7 @@
 //! プラグイン本体。1 ファイル 1 プラグイン。
 
 pub mod affinity;
+pub mod amida;
 pub mod countdown;
 pub mod cracker;
 pub mod guestbook;

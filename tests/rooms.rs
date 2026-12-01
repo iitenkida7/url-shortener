@@ -585,7 +585,7 @@ async fn letters_show_the_sender_and_offer_a_reply_instead_of_sharing(app: Appli
 async fn empty_rooms_suggest_three_things_from_the_name(app: Application) {
     let page = claim(&app, "/class-party").await.text();
     assert!(page.contains("Picks for this room"));
-    assert!(page.contains("More ideas (9)"));
+    assert!(page.contains("More ideas (8)"));
     let first = page.find(r#"value="poll""#).unwrap();
     assert!(first < page.find(r#"value="letter""#).unwrap());
 }

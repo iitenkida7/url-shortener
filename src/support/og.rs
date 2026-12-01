@@ -39,7 +39,7 @@ pub fn theme(plugin: &str) -> (&'static str, &'static str) {
         "voice" | "musicbox" => ("#a98bff", "#ff8fc4"),
         "quiz" | "poll" => ("#ff4f9a", "#a98bff"),
         "guestbook" | "cracker" => ("#ff8a5c", "#ff4f9a"),
-        "lottery" | "omikuji" => ("#e8414f", "#ff9f5c"),
+        "amida" | "lottery" | "omikuji" => ("#e8414f", "#ff9f5c"),
         "countdown" => ("#3fcfb4", "#a98bff"),
         "empty" => ("#a98bff", "#3fcfb4"),
         _ => ("#ff4f9a", "#a98bff"),

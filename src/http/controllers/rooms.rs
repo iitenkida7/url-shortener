@@ -388,7 +388,7 @@ async fn validate_placement(
     ip_hash: &str,
 ) -> laravel::Result<Placement> {
     let t = |key: &str| translate(locale, key);
-    let Some(plugin) = input.text("plugin").and_then(|id| rooms::find(&id)) else {
+    let Some(plugin) = input.text("plugin").and_then(|id| rooms::find_listed(&id)) else {
         invalid!(plugin => t("Choose what to place."));
     };
     let ctx = Ctx { settings, locale };
@@ -485,7 +485,7 @@ pub async fn new_room(
     session: Session,
     Params(id): Params<String>,
 ) -> laravel::Result<laravel::view::View> {
-    let Some(plugin) = rooms::find(&id) else {
+    let Some(plugin) = rooms::find_listed(&id) else {
         return Err(laravel::abort(404));
     };
     // 持ち主の印（訪問者トークン）を、つくる前から用意しておく。
@@ -591,7 +591,7 @@ pub async fn create_room(
     let form: FormInput = request.validate().await?;
     let mut input = form.into_input();
     let t = |key: &str| translate(locale, key);
-    if rooms::find(&id).is_none() {
+    if rooms::find_listed(&id).is_none() {
         return Err(laravel::abort(404));
     }
     input.0.insert("plugin".to_owned(), Value::String(id));

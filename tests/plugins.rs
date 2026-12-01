@@ -60,14 +60,17 @@ async fn every_plugin_appears_on_the_place_screen(app: Application) {
         "quiz",
         "guestbook",
         "poll",
-        "lottery",
-        "omikuji",
+        "amida",
         "cracker",
         "countdown",
         "musicbox",
         "url",
     ] {
         page.assert_see(&format!("name=\"f[plugin]\" value=\"{id}\""));
+    }
+    // 引退したプラグインは新しく置けない
+    for id in ["lottery", "omikuji"] {
+        page.assert_dont_see(&format!("name=\"f[plugin]\" value=\"{id}\""));
     }
 }
 
@@ -149,68 +152,195 @@ async fn quiz_needs_three_questions(app: Application) {
         .assert_redirect_back_with_errors(&["plugin"]);
 }
 
+/// 引退したプラグインの部屋（あみだくじに統合する前に置かれたもの）を DB に直接つくる。
+async fn legacy_room(app: &Application, code: &str, plugin: &str, data: serde_json::Value) {
+    visit(app, code).await;
+    let mut room = room(code).await;
+    laravel::model::update!(room {
+        plugin: plugin,
+        data: Some(data.to_string()),
+        locked_at: Some(laravel::now().timestamp())
+    })
+    .await
+    .unwrap();
+}
+
 #[laravel::test]
-async fn lucky_draw_while_supplies_last(app: Application) {
-    place(
+async fn retired_lottery_and_fortune_rooms_still_work(app: Application) {
+    legacy_room(
         &app,
-        "draw",
-        &[
-            ("f[plugin]", "lottery"),
-            ("l[items][]", "Winner"),
-            ("l[items][]", "Safe"),
-            ("f[mode]", "deck"),
-        ],
+        "old-draw",
+        "lottery",
+        serde_json::json!({ "items": ["Winner", "Safe"], "deck": true }),
     )
     .await;
     for _ in 0..2 {
-        let v = visit(&app, "draw").await;
-        app.post("/draw/entry")
+        let v = visit(&app, "old-draw").await;
+        app.post("/old-draw/entry")
             .with_cookies_from(&v)
             .form([("f[entry_name]", "x")])
             .await
-            .assert_redirect_to("/draw");
+            .assert_redirect_to("/old-draw");
     }
-    let mut drawn: Vec<i64> = entries("draw")
+    let mut drawn: Vec<i64> = entries("old-draw")
         .await
         .iter()
         .filter_map(|e| e.value)
         .collect();
     drawn.sort();
     assert_eq!(drawn, [0, 1], "each item is drawn once");
-    let v = visit(&app, "draw").await;
-    app.post("/draw/entry")
-        .from("/draw")
-        .with_cookies_from(&v)
-        .form([("f[entry_name]", "late")])
+
+    legacy_room(
+        &app,
+        "old-fortune",
+        "omikuji",
+        serde_json::json!({
+            "title": null, "fortunes": ["You will see your fave"], "luck": "cursed",
+            "ranks": ["Great blessing", "Middle blessing", "Small blessing", "Blessing", "Future blessing", "Curse", "Great curse"],
+            "table": vec![5u8; 100],
+        }),
+    )
+    .await;
+    visit(&app, "old-fortune")
+        .await
+        .assert_see("You will see your fave");
+
+    // 新しくは置けない
+    let owner = visit(&app, "new-draw").await;
+    app.post("/new-draw")
+        .from("/new-draw")
+        .with_cookies_from(&owner)
+        .form([
+            ("f[plugin]", "lottery"),
+            ("l[items][]", "a"),
+            ("l[items][]", "b"),
+        ])
+        .await
+        .assert_redirect_back_with_errors(&["plugin"]);
+    app.get("/new/omikuji").await.assert_status(404);
+}
+
+#[laravel::test]
+async fn amidakuji_one_line_per_person(app: Application) {
+    place(
+        &app,
+        "amida",
+        &[
+            ("f[plugin]", "amida"),
+            ("f[amida_title]", "Who buys ice cream?"),
+            ("l[goals][]", "Pays"),
+            ("l[goals][]", "Safe"),
+            ("l[goals][]", "Safe too"),
+        ],
+    )
+    .await;
+    let data = room("amida").await.data_json();
+    assert_eq!(data["free"], false);
+    assert!(!data["rungs"].as_array().unwrap().is_empty());
+
+    let first = visit(&app, "amida").await;
+    first
+        .assert_see("Who buys ice cream?")
+        .assert_see(r#"name="f[line]" value="2""#)
+        .assert_dont_see("Pays"); // 結果は選ぶまで隠す
+    app.post("/amida/entry")
+        .with_cookies_from(&first)
+        .form([("f[entry_name]", "Yui"), ("f[line]", "1")])
+        .await
+        .assert_redirect_to("/amida");
+    let mine = &entries("amida").await[0];
+    assert_eq!(mine.value, Some(1));
+    let goal: usize = mine.body.as_deref().unwrap().parse().unwrap();
+    let goals = ["Pays", "Safe", "Safe too"];
+    app.get("/amida")
+        .with_cookies_from(&first)
+        .await
+        .assert_see("You got…")
+        .assert_see(goals[goal]);
+
+    // 同じ線はもう選べない
+    let second = visit(&app, "amida").await;
+    second.assert_dont_see(r#"name="f[line]" value="1""#);
+    app.post("/amida/entry")
+        .from("/amida")
+        .with_cookies_from(&second)
+        .form([("f[line]", "1")])
+        .await
+        .assert_redirect_back_with_errors(&["entry"]);
+    // 範囲外の線
+    app.post("/amida/entry")
+        .from("/amida")
+        .with_cookies_from(&second)
+        .form([("f[line]", "9")])
+        .await
+        .assert_redirect_back_with_errors(&["entry"]);
+    // 1 本 1 人なら、誰かが着いた結果はみんなに見える
+    second.assert_see("Yui");
+
+    // 全部選ばれたら終わり。行き先はすべて違う
+    for line in ["0", "2"] {
+        let v = visit(&app, "amida").await;
+        app.post("/amida/entry")
+            .with_cookies_from(&v)
+            .form([("f[line]", line)])
+            .await;
+    }
+    let mut reached: Vec<String> = entries("amida")
+        .await
+        .into_iter()
+        .filter_map(|e| e.body)
+        .collect();
+    reached.sort();
+    assert_eq!(reached, ["0", "1", "2"]);
+    let late = visit(&app, "amida").await;
+    late.assert_see("0 lines left").assert_see("Pays");
+    app.post("/amida/entry")
+        .from("/amida")
+        .with_cookies_from(&late)
+        .form([("f[line]", "0")])
         .await
         .assert_redirect_back_with_errors(&["entry"]);
 }
 
 #[laravel::test]
-async fn fortune_slips_are_the_same_all_day(app: Application) {
+async fn amidakuji_anyone_any_line_shows_only_your_result(app: Application) {
     place(
         &app,
-        "omikuji",
+        "fortune",
         &[
-            ("f[plugin]", "omikuji"),
-            ("l[fortunes][]", "You will see your fave"),
-            ("f[luck]", "cursed"),
+            ("f[plugin]", "amida"),
+            ("l[goals][]", "Great luck"),
+            ("l[goals][]", "Bad luck"),
+            ("f[mode]", "free"),
         ],
     )
     .await;
-    let v = visit(&app, "omikuji").await;
-    let first = v.text();
-    let again = app.get("/omikuji").with_cookies_from(&v).await;
-    let slip = |html: &str| {
-        html.lines()
-            .find(|l| l.contains("text-[40px]"))
-            .map(str::to_owned)
-    };
-    assert_eq!(slip(&first), slip(&again.text()));
-    assert!(
-        again.text().contains("urse"),
-        "cursed mode only draws curses"
-    );
+    let a = visit(&app, "fortune").await;
+    app.post("/fortune/entry")
+        .with_cookies_from(&a)
+        .form([("f[line]", "0")])
+        .await
+        .assert_redirect_to("/fortune");
+    // ほかの人も同じ線を選べる。でも他人の結果は見えない
+    let b = visit(&app, "fortune").await;
+    b.assert_see(r#"name="f[line]" value="0""#)
+        .assert_dont_see("Great luck")
+        .assert_dont_see("Bad luck");
+    app.post("/fortune/entry")
+        .with_cookies_from(&b)
+        .form([("f[line]", "0")])
+        .await
+        .assert_redirect_to("/fortune");
+    let all = entries("fortune").await;
+    assert_eq!(all.len(), 2);
+    assert_eq!(all[0].body, all[1].body, "same line, same result");
+    // 2 回目は引けない
+    app.post("/fortune/entry")
+        .from("/fortune")
+        .with_cookies_from(&b)
+        .form([("f[line]", "1")])
+        .await
+        .assert_redirect_back_with_errors(&["entry"]);
 }
 
 #[laravel::test]
