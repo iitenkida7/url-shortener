@@ -39,7 +39,7 @@ pub async fn site() -> laravel::Result<Response> {
         &Card {
             eyebrow: "FIRST COME, FIRST SERVED".into(),
             title: "URLのうしろに、なんでも置ける。".into(),
-            subtitle: "Put anything after the slash ✦ 手紙・ボイス・投票・クイズ".into(),
+            subtitle: "Put anything after the slash ・ 手紙・ボイス・投票・クイズ".into(),
             footer: format!("{}/好きな言葉", Shortener::display_host()),
             colors: og::theme("site"),
         },
