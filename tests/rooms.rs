@@ -1,6 +1,6 @@
 //! 部屋（`clk.jp/好きな言葉`）の機能テスト。
 
-use app::models::{Link, Room};
+use app::models::{Link, Room, RoomOpen};
 use laravel::Application;
 use laravel::testing::{MakesHttpRequests, TestResponse};
 
@@ -182,17 +182,18 @@ async fn one_time_messages_open_for_one_person(app: Application) {
 
     let first = app.get("/once").header("user-agent", BROWSER).await;
     first
-        .assert_see("One-time only")
+        .assert_see("Only the first person")
         .assert_dont_see("only you")
         // シェアされると他人に先に開けられるので、シェアボタンは出さない
         .assert_dont_see("Share this room")
-        .assert_see("Write back");
+        .assert_dont_see("Write back");
     let opened = app.post("/once/open").with_cookies_from(&first).await;
     app.get("/once")
         .with_cookies_from(&opened)
         .header("user-agent", BROWSER)
         .await
-        .assert_see("only you");
+        .assert_see("only you")
+        .assert_see("Write back");
 
     app.get("/once")
         .header("user-agent", BROWSER)
@@ -507,10 +508,12 @@ async fn previews_and_prefetches_never_open_a_one_time_message(app: Application)
             .await
             .assert_ok();
     }
-    assert!(
-        room("only-you").await.opener.is_none(),
-        "GET must never open it"
-    );
+    let opened = RoomOpen::query()
+        .filter(RoomOpen::room_id.eq(room("only-you").await.id))
+        .count()
+        .await
+        .unwrap();
+    assert_eq!(opened, 0, "GET must never open it");
 
     // ボタン（POST）を押した人が最初の 1 人。
     let reader = app.get("/only-you").header("user-agent", BROWSER).await;
@@ -519,7 +522,12 @@ async fn previews_and_prefetches_never_open_a_one_time_message(app: Application)
         .with_cookies_from(&reader)
         .await
         .assert_see("secret confession");
-    assert!(room("only-you").await.opener.is_some());
+    let opened = RoomOpen::query()
+        .filter(RoomOpen::room_id.eq(room("only-you").await.id))
+        .count()
+        .await
+        .unwrap();
+    assert_eq!(opened, 1);
 }
 
 #[laravel::test]
@@ -580,4 +588,75 @@ async fn empty_rooms_suggest_three_things_from_the_name(app: Application) {
     assert!(page.contains("More ideas (9)"));
     let first = page.find(r#"value="poll""#).unwrap();
     assert!(first < page.find(r#"value="letter""#).unwrap());
+}
+
+#[laravel::test]
+async fn first_come_rooms_open_for_the_first_n_people(app: Application) {
+    let owner = claim(&app, "/first-three").await;
+    app.post("/first-three")
+        .with_cookies_from(&owner)
+        .form([
+            ("f[plugin]", "letter"),
+            ("f[body]", "for the early birds"),
+            ("f[who]", "first"),
+            ("f[open_limit]", "3"),
+        ])
+        .await;
+    assert_eq!(room("first-three").await.open_limit, Some(3));
+
+    for left in [3, 2, 1] {
+        let visitor = app.get("/first-three").header("user-agent", BROWSER).await;
+        visitor
+            .assert_see("First 3 people only")
+            .assert_see(&format!("{left} of 3 spots left"))
+            .assert_dont_see("for the early birds");
+        app.post("/first-three/open")
+            .with_cookies_from(&visitor)
+            .await;
+        app.get("/first-three")
+            .with_cookies_from(&visitor)
+            .header("user-agent", BROWSER)
+            .await
+            .assert_see("for the early birds");
+    }
+
+    // 4 人目は見られない（ボタンを押しても）
+    let late = app.get("/first-three").header("user-agent", BROWSER).await;
+    late.assert_see("All 3 spots are taken");
+    app.post("/first-three/open").with_cookies_from(&late).await;
+    app.get("/first-three")
+        .with_cookies_from(&late)
+        .header("user-agent", BROWSER)
+        .await
+        .assert_dont_see("for the early birds");
+
+    // 「誰でも」なら開封ボタンなしで見られる。人数は 1〜100 まで
+    let owner = claim(&app, "/anyone").await;
+    app.post("/anyone")
+        .with_cookies_from(&owner)
+        .form([
+            ("f[plugin]", "letter"),
+            ("f[body]", "hello all"),
+            ("f[who]", "anyone"),
+            ("f[open_limit]", "5"),
+        ])
+        .await;
+    assert_eq!(room("anyone").await.open_limit, None);
+    app.get("/anyone")
+        .header("user-agent", BROWSER)
+        .await
+        .assert_see("hello all");
+
+    let owner = claim(&app, "/too-many").await;
+    app.post("/too-many")
+        .from("/too-many")
+        .with_cookies_from(&owner)
+        .form([
+            ("f[plugin]", "letter"),
+            ("f[body]", "x"),
+            ("f[who]", "first"),
+            ("f[open_limit]", "101"),
+        ])
+        .await
+        .assert_redirect_back_with_errors(&["open_limit"]);
 }

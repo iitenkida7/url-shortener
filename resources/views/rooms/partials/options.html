@@ -12,22 +12,32 @@
 </fieldset>
 
 {% if p.gated %}
-  {# 開け方はこのサービスの売りなので、最初から見せる。チップを選ぶと設定欄が出る（JS なし）。 #}
+  {# 開け方はこのサービスの売りなので、最初から見せる。選ぶと設定欄が出る（JS なし）。 #}
   <fieldset class="group/opts mt-6">
-    <legend class="label">🎁 {{ __("How it opens (optional)") }}</legend>
+    <legend class="label">👀 {{ __("Who can see it?") }}</legend>
     <div class="flex flex-wrap gap-2">
-      {% for key, icon, name in [["capsule", "⏳", "Time capsule"], ["once", "💣", "One-time only"], ["secret", "🔐", "Password"]] %}
+      {% for value, icon, name in [["anyone", "🌏", "Anyone with the URL"], ["first", "🎟", "First come, first served"]] %}
         <label class="cursor-pointer">
-          {% if key == "once" %}
-            <input class="peer sr-only" type="checkbox" name="f[once]" value="1">
-          {% else %}
-            <input class="peer sr-only opt-{{ key }}" type="checkbox">
-          {% endif %}
+          <input class="peer sr-only" type="radio" name="f[who]" value="{{ value }}" {% if loop.first %}checked{% endif %}>
           <span class="inline-flex items-center gap-1.5 rounded-full bg-field px-3.5 py-2 text-sm font-bold transition peer-checked:bg-accent peer-checked:text-white peer-focus-visible:ring-4 peer-focus-visible:ring-accent/30">{{ icon }} {{ __(name) }}</span>
         </label>
       {% endfor %}
     </div>
-    <p class="mt-2 hidden text-xs text-muted group-has-[[name='f[once]']:checked]/opts:block">💣 {{ __("Only the first person to open it can see it.") }}</p>
+    <label class="mt-3 hidden items-center gap-2 text-sm font-bold group-has-[[name='f[who]'][value=first]:checked]/opts:flex">
+      {{ __("First") }}
+      <input class="field w-24 py-2 text-center" type="number" name="f[open_limit]" min="1" max="100" value="1" inputmode="numeric">
+      {{ __("people can open it") }}
+    </label>
+
+    <p class="label mt-5">🎁 {{ __("Extra tricks (optional)") }}</p>
+    <div class="flex flex-wrap gap-2">
+      {% for key, icon, name in [["capsule", "⏳", "Time capsule"], ["secret", "🔐", "Password"]] %}
+        <label class="cursor-pointer">
+          <input class="peer sr-only opt-{{ key }}" type="checkbox">
+          <span class="inline-flex items-center gap-1.5 rounded-full bg-field px-3.5 py-2 text-sm font-bold transition peer-checked:bg-accent peer-checked:text-white peer-focus-visible:ring-4 peer-focus-visible:ring-accent/30">{{ icon }} {{ __(name) }}</span>
+        </label>
+      {% endfor %}
+    </div>
     <label data-opt-panel class="mt-3 hidden group-has-[.opt-capsule:checked]/opts:block">
       <span class="label">⏳ {{ __("Time capsule — can't be opened until") }}</span>
       <input class="field" type="datetime-local" name="f[opens_at]">

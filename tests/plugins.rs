@@ -341,5 +341,5 @@ async fn letter_voice_board_poll_and_link_render(app: Application) {
             ("f[once]", "1"),
         ])
         .await;
-    visit(&app, "u").await.assert_see("One-time only");
+    visit(&app, "u").await.assert_see("Only the first person");
 }

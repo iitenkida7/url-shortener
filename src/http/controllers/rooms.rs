@@ -19,7 +19,7 @@ use serde_json::{Map, Value};
 use crate::config::Shortener;
 use crate::http::controllers::links::{gone, record_click};
 use crate::http::resources::LinkResource;
-use crate::models::{EMPTY, KIND_ROOM, Link, Report, Room, RoomEntry};
+use crate::models::{EMPTY, KIND_ROOM, Link, Report, Room, RoomEntry, RoomOpen};
 use crate::rooms::{self, Ctx, EntryCtx, Input, PluginInfo};
 use crate::support::lang::{Locale, translate};
 use crate::support::rooms::{
@@ -185,9 +185,11 @@ pub async fn show(
 
     // 開け方の付いていない URL はそのまま転送（SNS の OGP も転送先のものになる）。
     // 持ち主は自分の部屋の中身をいつでも見られる（一度きりも消費しない）。
-    let gate = plugin
-        .filter(|p| p.gated() && !is_owner)
-        .and_then(|_| rules::gate(&room, &visitor, session, &code));
+    let gate = if plugin.is_some_and(|p| p.gated()) && !is_owner {
+        rules::gate(&room, &visitor, session, &code).await?
+    } else {
+        None
+    };
     if room.plugin == "url" && gate.is_none() {
         return super::links::redirect_response(&link.url);
     }
@@ -269,7 +271,11 @@ pub async fn show(
     let opens_at = room.opens_at;
     let hint = room.hint.clone();
     let has_secret = room.secret.is_some();
-    let once = room.once;
+    let open_limit = room.open_limit;
+    let opens_left = match open_limit {
+        Some(limit) => Some((limit as u64).saturating_sub(rules::opens(&room).await?)),
+        None => None,
+    };
     let locked_at = room.locked_at;
     let claimed_until = room
         .claimed_at
@@ -286,7 +292,7 @@ pub async fn show(
             "rooms.show",
             data! {
                 code, short_url, path, state, is_owner, gate, data, stickers, entries, entry_count, my_entry,
-                has_entry, counts, value_sum, my_entries, daily_seed, closed, opens_at, hint, has_secret, once, locked_at, claimed_until,
+                has_entry, counts, value_sum, my_entries, daily_seed, closed, opens_at, hint, has_secret, open_limit, opens_left, locked_at, claimed_until,
                 footprints, destination, tz, catalog, sticker_choices, link, plugin,
             },
         ),
@@ -368,7 +374,7 @@ pub struct Placement {
     redirect: Option<(String, String)>,
     stickers: Option<String>,
     opens_at: Option<Timestamp>,
-    once: bool,
+    open_limit: Option<i64>,
     secret: Option<String>,
     hint: Option<String>,
 }
@@ -395,13 +401,23 @@ async fn validate_placement(
     };
 
     // 開け方（プラグインが対応しているときだけ）。
-    let (mut opens_at, mut once, mut secret, mut hint) = (None, false, None, None);
+    let (mut opens_at, mut open_limit, mut secret, mut hint) = (None, None, None, None);
     if plugin.gated() {
         opens_at = match check_opens_at(input.text("opens_at").as_deref(), settings) {
             Ok(at) => at,
             Err(message) => invalid!(opens_at => t(message)),
         };
-        once = input.flag("once");
+        // 誰が見られるか：誰でも（既定）か、先着 N 人。`once` は旧フォーム（先着 1 人）。
+        open_limit = if input.text("who").as_deref() == Some("first") {
+            match input.number("open_limit") {
+                Some(n) if (1..=rules::MAX_OPEN_LIMIT).contains(&n) => Some(n),
+                _ => invalid!(open_limit => t("Choose how many people (1–100).")),
+            }
+        } else if input.flag("once") {
+            Some(1)
+        } else {
+            None
+        };
         if let Some(answer) = input.text("secret") {
             if answer.chars().count() > rules::MAX_SECRET_CHARS {
                 invalid!(secret => t("That's too long."));
@@ -426,7 +442,7 @@ async fn validate_placement(
         redirect: placed.redirect,
         stickers,
         opens_at,
-        once,
+        open_limit,
         secret,
         hint,
     })
@@ -451,7 +467,7 @@ async fn write_placement(
         data: Some(placement.data),
         stickers: placement.stickers,
         opens_at: placement.opens_at,
-        once: placement.once,
+        open_limit: placement.open_limit,
         secret: placement.secret,
         hint: placement.hint,
         locked_at: Some(now),
@@ -598,7 +614,11 @@ pub async fn entry(
         return Err(laravel::abort(404));
     };
     let visitor = rules::visitor(&session);
-    if plugin.gated() && rules::gate(&room, &visitor, &session, &code).is_some() {
+    if plugin.gated()
+        && rules::gate(&room, &visitor, &session, &code)
+            .await?
+            .is_some()
+    {
         return Ok(back(&code));
     }
     if room.closed_at.is_some() {
@@ -657,26 +677,38 @@ pub async fn entry(
     Ok(back(&code))
 }
 
-/// 一度きり：最初に開封した 1 人だけが読める。
+/// 先着 N 人：開封ボタン。N 人を超えた分は記録しない。
 pub async fn open(session: Session, Params(code): Params<String>) -> laravel::Result<Redirect> {
     let Some((_, room)) = room_link(&code).await? else {
         return Err(laravel::abort(404));
     };
     let visitor = rules::visitor(&session);
-    if room.once
-        && room.opener.is_none()
-        && matches!(
-            rules::gate(&room, &visitor, &session, &code),
-            Some(Gate::Unopened)
-        )
+    let Some(limit) = room.open_limit else {
+        return Ok(back(&code));
+    };
+    if matches!(
+        rules::gate(&room, &visitor, &session, &code).await?,
+        Some(Gate::Unopened)
+    ) && create!(RoomOpen {
+        room_id: room.id,
+        visitor: visitor.clone()
+    })
+    .await
+    .is_ok()
     {
-        // 同時に押されても開けられるのは 1 人（opener が空のときだけ書く）。
-        let now = laravel::now().timestamp();
-        update!(Room::query().filter(Room::id.eq(room.id) & Room::opener.is_null()) {
-            opener: Some(visitor),
-            opened_at: Some(now),
-        })
-        .await?;
+        // 同時に押されたら、先に記録された N 人だけを残す。
+        let first: Vec<RoomOpen> = RoomOpen::query()
+            .filter(RoomOpen::room_id.eq(room.id))
+            .oldest(RoomOpen::id)
+            .limit(limit as u64)
+            .get()
+            .await?;
+        if !first.iter().any(|o| o.visitor == visitor) {
+            RoomOpen::query()
+                .filter(RoomOpen::room_id.eq(room.id) & RoomOpen::visitor.eq(visitor))
+                .delete()
+                .await?;
+        }
     }
     Ok(back(&code))
 }

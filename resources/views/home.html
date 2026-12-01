@@ -81,7 +81,7 @@
     </div>
     <div class="mt-4 grid gap-2 rounded-[var(--radius-card)] bg-lavender-soft/70 p-4 sm:grid-cols-3 sm:p-5">
       <p class="sm:col-span-3 text-sm font-black text-ink-2">🎁 {{ __("Add a twist to how it opens") }}</p>
-      {% for icon, name, desc in [["⏳", "Time capsule", "Can't be opened until the date you pick."], ["💣", "One-time only", "Only the first person to open it can see it."], ["🔐", "Password", "Only people who answer your riddle get in."]] %}
+      {% for icon, name, desc in [["⏳", "Time capsule", "Can't be opened until the date you pick."], ["🎟", "First come, first served", "Only the first few people can see it — you pick how many."], ["🔐", "Password", "Only people who answer your riddle get in."]] %}
         <div class="flex items-start gap-3 rounded-2xl bg-surface px-4 py-3">
           <span class="text-2xl">{{ icon }}</span>
           <span><span class="block text-sm font-black">{{ __(name) }}</span><span class="block text-xs text-muted">{{ __(desc) }}</span></span>

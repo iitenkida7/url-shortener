@@ -59,8 +59,8 @@
       </div>
     </section>
 
-    {% if error("plugin") or error("opens_at") or error("secret") %}
-      <p class="mt-4 rounded-2xl bg-bad-soft px-4 py-3 text-sm font-bold text-bad" role="alert">{{ error("plugin") or error("opens_at") or error("secret") }}</p>
+    {% if error("plugin") or error("opens_at") or error("open_limit") or error("secret") %}
+      <p class="mt-4 rounded-2xl bg-bad-soft px-4 py-3 text-sm font-bold text-bad" role="alert">{{ error("plugin") or error("opens_at") or error("open_limit") or error("secret") }}</p>
     {% endif %}
 
     <h3 class="mt-7 mb-3 ml-1 text-sm font-black text-ink-2">{{ __("Picks for this room") }}</h3>
@@ -145,19 +145,29 @@
         </section>
       {% elif gate == "unopened" %}
         <section class="card px-6 py-10 text-center">
-          <div class="text-5xl" style="animation: floaty 2.5s ease-in-out infinite">💣</div>
-          <h2 class="mt-3 text-xl font-black">{{ __("One-time only") }}</h2>
-          <p class="mx-auto mt-2 max-w-[26em] text-pretty text-ink-2">{{ __("Only the first person to open this can see it. After that, it's gone for everyone else.") }}</p>
+          <div class="text-5xl">🎟</div>
+          {% if open_limit == 1 %}
+            <h2 class="mt-3 text-xl font-black">{{ __("Only the first person") }}</h2>
+            <p class="mx-auto mt-2 max-w-[26em] text-pretty text-ink-2">{{ __("Only the first person to open this can see it. After that, it's gone for everyone else.") }}</p>
+          {% else %}
+            <h2 class="mt-3 text-xl font-black">{{ __("First :count people only", count=open_limit) }}</h2>
+            <p class="mx-auto mt-2 max-w-[26em] text-pretty text-ink-2">{{ __(":left of :count spots left. Once they're gone, nobody else can see it.", left=opens_left, count=open_limit) }}</p>
+          {% endif %}
           <form method="post" action="{{ path }}/open" class="mt-6">
             {{ csrf_field() }}
-            <button class="btn btn-primary h-13 px-8 text-base" type="submit">{{ __("Open it (no going back)") }}</button>
+            <button class="btn btn-primary h-13 px-8 text-base" type="submit">{{ __("Open it") }}</button>
           </form>
         </section>
       {% elif gate == "already_opened" %}
         <section class="card px-6 py-10 text-center">
           <div class="text-5xl">🫥</div>
-          <h2 class="mt-3 text-xl font-black">{{ __("Someone already opened it") }}</h2>
-          <p class="mt-2 text-ink-2">{{ __("This was a one-time message. Only the first person got to see it.") }}</p>
+          {% if open_limit == 1 %}
+            <h2 class="mt-3 text-xl font-black">{{ __("Someone already opened it") }}</h2>
+            <p class="mt-2 text-ink-2">{{ __("Only the first person got to see it.") }}</p>
+          {% else %}
+            <h2 class="mt-3 text-xl font-black">{{ __("All :count spots are taken", count=open_limit) }}</h2>
+            <p class="mt-2 text-ink-2">{{ __("Only the first :count people got to see it.", count=open_limit) }}</p>
+          {% endif %}
         </section>
       {% elif plugin %}
         {% include "rooms.plugins." ~ plugin.id ~ ".view" %}
@@ -166,7 +176,7 @@
 
     {# シェアは 1 か所だけ。手紙・ボイス・一度きり・合言葉は「URLを知ってる人だけ」のものなので、
        受け取った人にはシェアではなく「返事を書く」を出す。 #}
-    {% set private = once or has_secret or (plugin and plugin.id in ["letter", "voice"]) %}
+    {% set private = open_limit or has_secret or (plugin and plugin.id in ["letter", "voice"]) %}
     {% if is_owner %}
       {% if not just_placed %}
         <div class="mt-6 text-center">
@@ -178,10 +188,13 @@
         </div>
       {% endif %}
     {% elif private %}
+      {# 返事は中身を見てから。開ける前（開封ボタン・合言葉など）は何も出さない。 #}
+      {% if not gate %}
       <div class="mt-8 text-center">
         <a class="btn btn-primary h-13 px-8 text-base" href="/new/{{ plugin.id if plugin and plugin.id in ["letter", "voice"] else "letter" }}">✍️ {{ __("Write back") }}</a>
         <p class="mt-2 text-xs text-muted">{{ __("Make your own and send the URL back.") }}</p>
       </div>
+      {% endif %}
     {% else %}
       <div class="mt-6 text-center">
         <p class="mb-3 text-sm font-black text-ink-2">{{ __("Share this room") }}</p>
@@ -192,11 +205,11 @@
       </div>
     {% endif %}
 
-    {% if is_owner and (once or has_secret or opens_at) %}
+    {% if is_owner and (open_limit or has_secret or opens_at) %}
       <p class="mt-4 text-center text-xs text-muted">
         {% if opens_at %}⏳ {{ __("Opens :date", date=(opens_at | date(__("%b %-d, %Y %H:%M"), tz=tz))) }} {% endif %}
         {% if has_secret %}🔐 {{ __("Password protected") }} {% endif %}
-        {% if once %}💣 {{ __("One-time") }}{% endif %}
+        {% if open_limit %}🎟 {{ __("First :count · :left left", count=open_limit, left=opens_left) }}{% endif %}
         — {{ __("You can always see it because it's your room.") }}
       </p>
     {% endif %}

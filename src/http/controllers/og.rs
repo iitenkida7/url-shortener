@@ -89,7 +89,7 @@ pub async fn room(Params(code): Params<String>) -> laravel::Result<Response> {
         .opens_at
         .is_some_and(|at| at > laravel::now().timestamp())
         || room.secret.is_some()
-        || room.once;
+        || room.open_limit.is_some();
 
     let (eyebrow, title, mut subtitle) = match room.plugin.as_str() {
         "letter" => (
@@ -236,12 +236,20 @@ pub async fn room(Params(code): Params<String>) -> laravel::Result<Response> {
                 zoned.day()
             ),
         );
-    } else if room.once {
-        subtitle = pick(
-            ja,
-            "💣 Only the first person can see it",
-            "最初に開けた1人だけが見られる",
-        );
+    } else if let Some(limit) = room.open_limit {
+        subtitle = if limit == 1 {
+            pick(
+                ja,
+                "💣 Only the first person can see it",
+                "最初に開けた1人だけが見られる",
+            )
+        } else {
+            pick(
+                ja,
+                &format!("Only the first {limit} people can see it"),
+                &format!("先着{limit}人だけが見られる"),
+            )
+        };
     }
 
     let title = if title.trim().is_empty() {
