@@ -180,6 +180,22 @@
     });
   </script>
   <script nonce="{{ csp_nonce() }}">
+    // ステッカー：上限まで選んだら残りを選べなくし、貼られる場所のプレビューに並べる。
+    const syncStickers = (box) => {
+      const boxes = [...box.querySelectorAll('input[type=checkbox]')];
+      const picked = boxes.filter((b) => b.checked);
+      const max = Number(box.dataset.max);
+      boxes.forEach((b) => { b.disabled = !b.checked && picked.length >= max; });
+      box.querySelector('[data-sticker-count]').textContent = picked.length + '/' + max;
+      box.querySelectorAll('[data-sticker-slot]').forEach((slot, i) => { slot.textContent = picked[i]?.value || ''; });
+    };
+    document.addEventListener('change', (event) => {
+      const box = event.target.closest('[data-stickers]');
+      if (box) syncStickers(box);
+    });
+    document.querySelectorAll('[data-stickers]').forEach(syncStickers);
+  </script>
+  <script nonce="{{ csp_nonce() }}">
     // 開け方のチップを外した欄（非表示）は、入力が残っていても送らない。
     document.addEventListener('submit', (event) => {
       for (const panel of event.target.querySelectorAll('[data-opt-panel]')) {

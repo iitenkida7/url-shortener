@@ -1,9 +1,17 @@
 {# 置くときの共通オプション：ステッカーと開け方。p はプラグイン情報。 #}
-<fieldset class="mt-6">
-  <legend class="label">{{ __("Stickers (up to 3)") }}</legend>
+<fieldset class="mt-6" data-stickers data-max="3">
+  <legend class="label">{{ __("Stickers (up to 3)") }} <span class="text-muted" data-sticker-count>0/3</span></legend>
+  <p class="-mt-1 mb-2 text-xs text-muted">{{ __("They get stuck on the corners of what you place.") }}</p>
+  {# 貼られる場所のプレビュー（部屋の表示と同じ位置：左上・右上・右下）。 #}
+  <div class="relative mx-3 mt-4 mb-6 grid h-16 place-items-center rounded-2xl bg-field text-xs font-bold text-muted" aria-hidden="true">
+    {{ __("What you place") }}
+    {% for pos in ["-top-4 -left-2 -rotate-12", "-top-3 -right-1 rotate-[10deg]", "-bottom-4 right-4 -rotate-6"] %}
+      <span class="absolute {{ pos }} grid size-9 place-items-center rounded-xl bg-surface text-xl" data-sticker-slot></span>
+    {% endfor %}
+  </div>
   <div class="flex flex-wrap gap-2">
     {% for s in sticker_choices %}
-      <label class="cursor-pointer">
+      <label class="cursor-pointer has-disabled:cursor-not-allowed has-disabled:opacity-35">
         <input class="peer sr-only" type="checkbox" name="l[stickers][]" value="{{ s }}">
         <span class="grid size-11 place-items-center rounded-2xl border-2 border-line bg-surface text-xl transition peer-checked:scale-110 peer-checked:border-accent peer-checked:bg-accent-soft peer-focus-visible:ring-4 peer-focus-visible:ring-accent/30">{{ s }}</span>
       </label>
