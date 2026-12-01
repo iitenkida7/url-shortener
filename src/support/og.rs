@@ -129,7 +129,30 @@ fn sparkle(x: f32, y: f32, r: f32, opacity: f32) -> String {
     )
 }
 
+/// 絵文字・装飾記号を落とす（フォントに無いと空白や豆腐になるので、カードの文字には使わない）。
+fn plain(text: &str) -> String {
+    let kept: String = text
+        .chars()
+        .filter(|c| {
+            let u = *c as u32;
+            !(u >= 0x1F000
+                || (0x2600..=0x27BF).contains(&u)
+                || (0x2B00..=0x2BFF).contains(&u)
+                || u == 0xFE0F
+                || u == 0x200D)
+        })
+        .collect();
+    kept.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
 pub fn svg(card: &Card) -> String {
+    let card = &Card {
+        eyebrow: plain(&card.eyebrow),
+        title: plain(&card.title),
+        subtitle: plain(&card.subtitle),
+        footer: card.footer.clone(),
+        colors: card.colors,
+    };
     let (c1, c2) = card.colors;
     let title_size = if width(&card.title) <= 16 {
         96
@@ -212,6 +235,16 @@ pub fn png(card: &Card) -> laravel::Result<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[laravel::test]
+    fn drops_emoji_from_card_text() {
+        assert_eq!(plain("You've got a letter 💌"), "You've got a letter");
+        assert_eq!(
+            plain("Put anything ✦ 手紙・ボイス"),
+            "Put anything 手紙・ボイス"
+        );
+        assert_eq!(plain("卒業式🌸"), "卒業式");
+    }
 
     #[laravel::test]
     fn wraps_long_titles_into_two_lines() {
