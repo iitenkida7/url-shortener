@@ -20,7 +20,7 @@
       {{ __("Make something,") }}<br><span class="bg-linear-to-r from-accent via-[#ff7ab8] to-lavender bg-clip-text text-transparent">{{ __("send it as a URL.") }}</span>
     </h1>
     <p class="mx-auto mt-4 max-w-[30em] text-[clamp(15px,2.4vw,18px)] text-pretty text-ink-2 [word-break:auto-phrase]">
-      {{ __("Letters, quizzes, love matches, birthday wishes… make one, then give it a URL with any word you like. Once it's made, it's locked forever.") }}
+      {{ __("Letters, quizzes, love matches, birthday wishes… make one, then give it a URL with any word you like. Only people who know the URL can see it.") }}
     </p>
 
     <h2 class="mt-7 mb-3 text-[20px] font-black">{{ __("What do you want to do?") }} 👇</h2>
@@ -101,7 +101,7 @@
     <ol class="grid gap-3 md:grid-cols-3 md:gap-4">
       {% for step in [
         ["🔤", "Pick a word", "Type anything after clk.jp/ — Japanese works too. If nobody has opened it yet, it's yours."],
-        ["🔒", "Put something inside", "Choose a letter, voice, poll, board or link. Once you place it, it's locked forever."],
+        ["📦", "Put something inside", "Choose a letter, voice, poll, board or link. Once placed, it can't be changed."],
         ["📮", "Send the link", "Share it with your bestie, your class, or your crush. Only people with the link can see it."],
       ] %}
         <li class="card flex items-start gap-4 p-5 md:block md:p-6">
@@ -219,7 +219,7 @@
       {% for qa in [
         ["Is it really free with no sign-up?", "Yes. No account or login. Your browser remembers which rooms are yours, so use the same browser to manage them."],
         ["Who owns a room?", "The first person to open clk.jp/your-word in a browser. They have 24 hours to put something inside; if they don't, the next person to open it gets the room."],
-        ["Can I change or delete what I placed?", "No — once it's placed, the room is locked forever. That's the point. Think before you lock it 🔒"],
+        ["Can I change or delete what I placed?", "No — once it's placed, nobody can change it, not even you. That's the point, so think before you place it."],
         ["Who can see my room?", "Anyone who knows the URL. Rooms aren't listed anywhere, but don't put anything you'd hate to see screenshotted."],
         ["What if someone posts something mean?", "Tap “Report this room”. When several people report a room it's hidden automatically, and we take down rooms that break the rules."],
         ["Which clicks are counted?", "Only clicks by people. Bots such as search engines and social previews, and rapid repeat clicks by the same person, are excluded. IP addresses are never stored — they’re turned into an irreversible hash used only to count unique visitors."],
