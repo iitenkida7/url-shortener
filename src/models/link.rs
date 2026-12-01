@@ -20,6 +20,9 @@ const RESERVED: &[&str] = &[
     "admin",
 ];
 
+pub const KIND_REDIRECT: &str = "redirect";
+pub const KIND_ROOM: &str = "room";
+
 #[model]
 pub struct Link {
     pub id: i64,
@@ -33,6 +36,9 @@ pub struct Link {
     pub clicks: i64,
     #[default]
     pub is_active: bool,
+    /// `redirect`（ランダムな短縮 URL）または `room`（部屋）。
+    #[default]
+    pub kind: String,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
@@ -58,6 +64,10 @@ impl Link {
             }
         }
         Err(laravel::abort(503))
+    }
+
+    pub fn is_room(&self) -> bool {
+        self.kind == KIND_ROOM
     }
 
     pub fn short_url(&self) -> String {

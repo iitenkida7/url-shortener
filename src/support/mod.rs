@@ -3,3 +3,4 @@ pub mod analytics;
 pub mod format;
 pub mod lang;
 pub mod maintenance;
+pub mod rooms;
