@@ -1,0 +1,51 @@
+{% extends "layouts.app" %}
+
+{% block title %}{{ p.icon }} {{ __(p.action) }} — {{ host }}{% endblock %}
+{% block meta %}<meta name="robots" content="noindex">{% endblock %}
+
+{% block content %}
+<div class="wrap max-w-[680px]">
+  <a class="text-sm font-bold text-muted no-underline hover:text-accent" href="/">← {{ __("Back") }}</a>
+
+  <div class="mt-3 mb-5 text-center">
+    <span class="sticker size-16 text-[34px]" style="transform: rotate(-6deg)">{{ p.icon }}</span>
+    <h1 class="mt-3 text-[clamp(24px,6vw,34px)] leading-tight font-black">{{ __(p.action) }}</h1>
+    <p class="mx-auto mt-1 max-w-[28em] text-sm text-pretty text-muted">{{ __(p.tagline) }}</p>
+  </div>
+
+  {% if error("plugin") or error("opens_at") or error("secret") or error("code") %}
+    <p class="mb-4 rounded-2xl bg-bad-soft px-4 py-3 text-sm font-bold text-bad" role="alert">{{ error("code") or error("plugin") or error("opens_at") or error("secret") }}</p>
+  {% endif %}
+
+  <form class="card px-5 pt-6 pb-7 sm:px-7" method="post" action="/new/{{ p.id }}" autocomplete="off">
+    {{ csrf_field() }}
+
+    <p class="mb-3 text-xs font-black tracking-[.14em] text-accent">STEP 1 · {{ __("Make it") }}</p>
+    {% include "rooms.plugins." ~ p.id ~ ".form" %}
+    {% include "rooms.partials.options" %}
+
+    <div class="mt-7 border-t-2 border-dashed border-line pt-6">
+      <p class="mb-3 text-xs font-black tracking-[.14em] text-accent">STEP 2 · {{ __("Name your URL") }}</p>
+      <label class="sr-only" for="code">{{ __("Room name") }}</label>
+      <div class="flex h-14 items-center rounded-full border-2 border-line bg-white pl-5 focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/20">
+        <span class="shrink-0 text-[17px] font-black text-[#b9a3c2]">clk.jp/</span>
+        <input id="code" name="f[code]" maxlength="32" placeholder="{{ __("any word (blank = random)") }}" spellcheck="false" autocapitalize="off" autocorrect="off"
+               class="h-full min-w-0 flex-1 bg-transparent pr-4 text-[18px] font-black text-[#3a1d48] outline-none placeholder:font-bold placeholder:text-[#d4c2da]">
+      </div>
+      <p class="mt-2 text-xs text-muted">{{ __("Japanese works too. First come, first served — if it's taken, try another word.") }}</p>
+    </div>
+
+    <button class="btn btn-primary mt-7 h-14 w-full text-[17px]" type="submit">🔒 {{ __("Create and lock it") }}</button>
+    <p class="mt-2 text-center text-xs text-muted">{{ __("You can't change it after this.") }}</p>
+  </form>
+
+  <div class="mt-8">
+    <p class="mb-3 text-center text-sm font-black text-ink-2">{{ __("Or make something else") }}</p>
+    <div class="flex flex-wrap justify-center gap-2">
+      {% for other in catalog if other.id != p.id %}
+        <a class="rounded-full border-2 border-line bg-surface px-3 py-1.5 text-sm font-bold no-underline hover:border-accent hover:text-accent" href="/new/{{ other.id }}">{{ other.icon }} {{ __(other.action) }}</a>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

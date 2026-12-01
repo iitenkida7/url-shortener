@@ -60,6 +60,9 @@ impl Plugin for MusicBox {
     fn tagline(&self) -> &'static str {
         "Tap out a melody (or pick a classic) and it plays like a music box."
     }
+    fn action(&self) -> &'static str {
+        "Compose a melody"
+    }
 
     fn place(&self, input: &Input, _ctx: &Ctx) -> Result<Placed, &'static str> {
         let notes = match input

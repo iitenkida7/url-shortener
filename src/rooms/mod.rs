@@ -112,6 +112,8 @@ pub trait Plugin: Sync {
     fn name(&self) -> &'static str;
     /// 一言説明（翻訳キー）。
     fn tagline(&self) -> &'static str;
+    /// トップの「なにする？」に出す、やりたいこと（翻訳キー。例：Write a letter）。
+    fn action(&self) -> &'static str;
 
     /// 開け方（タイムカプセル・一度きり・合言葉）を付けられるか。
     fn gated(&self) -> bool {
@@ -183,6 +185,7 @@ pub struct PluginInfo {
     pub icon: &'static str,
     pub name: &'static str,
     pub tagline: &'static str,
+    pub action: &'static str,
     pub gated: bool,
     pub accepts_entries: bool,
     pub closable: bool,
@@ -196,6 +199,7 @@ impl From<&dyn Plugin> for PluginInfo {
             icon: p.icon(),
             name: p.name(),
             tagline: p.tagline(),
+            action: p.action(),
             gated: p.gated(),
             accepts_entries: p.accepts_entries(),
             closable: p.closable(),

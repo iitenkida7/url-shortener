@@ -21,6 +21,9 @@ impl Plugin for Lottery {
     fn tagline(&self) -> &'static str {
         "Who pays? Who sits where? Everyone draws once, and the results are public."
     }
+    fn action(&self) -> &'static str {
+        "Make a lucky draw"
+    }
     fn gated(&self) -> bool {
         false
     }

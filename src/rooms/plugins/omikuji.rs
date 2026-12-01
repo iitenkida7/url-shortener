@@ -46,6 +46,9 @@ impl Plugin for Omikuji {
     fn tagline(&self) -> &'static str {
         "Write your own fortunes. Everyone gets one draw a day."
     }
+    fn action(&self) -> &'static str {
+        "Make fortune slips"
+    }
     fn gated(&self) -> bool {
         false
     }

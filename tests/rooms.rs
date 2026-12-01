@@ -414,3 +414,107 @@ async fn shared_rooms_have_og_cards(app: Application) {
     // 中身は OG に出さない
     page.assert_dont_see("top secret body\">");
 }
+
+#[laravel::test]
+async fn make_it_first_then_name_the_url(app: Application) -> laravel::Result<()> {
+    let browser = app.get("/new/letter").header("user-agent", BROWSER).await;
+    browser
+        .assert_ok()
+        .assert_see("Write a letter")
+        .assert_see("name=\"f[code]\"");
+
+    // 名前を指定してつくる（日本語も可）
+    let made = app
+        .post("/new/letter")
+        .with_cookies_from(&browser)
+        .form([("f[body]", "hello"), ("f[code]", "clk.jp/すき")])
+        .await;
+    made.assert_redirect_to("/%E3%81%99%E3%81%8D");
+    assert_eq!(room("すき").await.plugin, "letter");
+    app.get("/%E3%81%99%E3%81%8D")
+        .with_cookies_from(&browser)
+        .header("accept-language", "en")
+        .await
+        .assert_see("This is your room")
+        .assert_see("hello");
+
+    // 使われている言葉は使えない
+    app.post("/new/poll")
+        .from("/new/poll")
+        .form([
+            ("f[question]", "Q?"),
+            ("l[choices][]", "A"),
+            ("l[choices][]", "B"),
+            ("f[code]", "すき"),
+        ])
+        .await
+        .assert_redirect_back_with_errors(&["code"]);
+
+    // 空欄ならランダムな言葉
+    let random = app
+        .post("/new/poll")
+        .form([
+            ("f[question]", "Q?"),
+            ("l[choices][]", "A"),
+            ("l[choices][]", "B"),
+        ])
+        .await;
+    random.assert_redirect();
+    assert_eq!(Room::query().count().await?, 2);
+
+    // 入力ミスなら部屋はつくられない
+    app.post("/new/letter")
+        .from("/new/letter")
+        .form([("f[body]", ""), ("f[code]", "typo-room")])
+        .await
+        .assert_redirect_back_with_errors(&["plugin"]);
+    assert!(Link::find_by_code("typo-room").await?.is_none());
+
+    // 存在しないプラグイン
+    app.get("/new/nope").await.assert_status(404);
+    Ok(())
+}
+
+#[laravel::test]
+async fn previews_and_prefetches_never_open_a_one_time_message(app: Application) {
+    let owner = claim(&app, "/only-you").await;
+    app.post("/only-you")
+        .with_cookies_from(&owner)
+        .form([
+            ("f[plugin]", "letter"),
+            ("f[body]", "secret confession"),
+            ("f[once]", "1"),
+        ])
+        .await;
+
+    // SNS のプレビュー取得・先読み・リンク巡回は GET だけ。何度来ても開封されず、本文も返さない。
+    for agent in [
+        "Twitterbot/1.0",
+        "facebookexternalhit/1.1",
+        "Mozilla/5.0 (compatible; Line/14.0)",
+        "Slackbot-LinkExpanding 1.0",
+        BROWSER,
+    ] {
+        app.get("/only-you")
+            .header("user-agent", agent)
+            .await
+            .assert_dont_see("secret confession");
+        app.get("/only-you/og.png")
+            .header("user-agent", agent)
+            .await
+            .assert_ok();
+    }
+    assert!(
+        room("only-you").await.opener.is_none(),
+        "GET must never open it"
+    );
+
+    // ボタン（POST）を押した人が最初の 1 人。
+    let reader = app.get("/only-you").header("user-agent", BROWSER).await;
+    app.post("/only-you/open").with_cookies_from(&reader).await;
+    app.get("/only-you")
+        .with_cookies_from(&reader)
+        .await
+        .assert_see("secret confession");
+    assert!(room("only-you").await.opener.is_some());
+}

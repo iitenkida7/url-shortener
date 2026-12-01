@@ -354,15 +354,38 @@ pub async fn place(
     if !rules::is_owner(&room, &visitor) {
         invalid!(plugin => t("Only the person who found this room first can place something."));
     }
+    let placement = validate_placement(&settings, &input, locale, &ip_hash).await?;
+    write_placement(&mut link, &mut room, placement).await?;
+
+    session.flash("placed", true);
+    Ok(back(&code))
+}
+
+/// 検証済みの「置くもの」。
+pub struct Placement {
+    plugin: &'static dyn rooms::Plugin,
+    data: String,
+    redirect: Option<(String, String)>,
+    stickers: Option<String>,
+    opens_at: Option<Timestamp>,
+    once: bool,
+    secret: Option<String>,
+    hint: Option<String>,
+}
+
+/// 置く内容（プラグイン・ステッカー・開け方）を検証する。DB には書かない。
+async fn validate_placement(
+    settings: &Shortener,
+    input: &Input,
+    locale: Locale,
+    ip_hash: &str,
+) -> laravel::Result<Placement> {
+    let t = |key: &str| translate(locale, key);
     let Some(plugin) = input.text("plugin").and_then(|id| rooms::find(&id)) else {
         invalid!(plugin => t("Choose what to place."));
     };
-
-    let ctx = Ctx {
-        settings: &settings,
-        locale,
-    };
-    let placed = match plugin.place(&input, &ctx) {
+    let ctx = Ctx { settings, locale };
+    let placed = match plugin.place(input, &ctx) {
         Ok(placed) => placed,
         Err(message) => invalid!(plugin => t(message)),
     };
@@ -374,7 +397,7 @@ pub async fn place(
     // 開け方（プラグインが対応しているときだけ）。
     let (mut opens_at, mut once, mut secret, mut hint) = (None, false, None, None);
     if plugin.gated() {
-        opens_at = match check_opens_at(input.text("opens_at").as_deref(), &settings) {
+        opens_at = match check_opens_at(input.text("opens_at").as_deref(), settings) {
             Ok(at) => at,
             Err(message) => invalid!(opens_at => t(message)),
         };
@@ -391,31 +414,163 @@ pub async fn place(
         }
     }
 
-    if let Some((url, host)) = &placed.redirect {
-        if let Some(message) = abuse::creation_limit(&settings, &ip_hash).await? {
-            invalid!(plugin => t(message));
-        }
-        let (url, host) = (url.clone(), host.clone());
+    if placed.redirect.is_some()
+        && let Some(message) = abuse::creation_limit(settings, ip_hash).await?
+    {
+        invalid!(plugin => t(message));
+    }
+
+    Ok(Placement {
+        plugin,
+        data: placed.data.to_string(),
+        redirect: placed.redirect,
+        stickers,
+        opens_at,
+        once,
+        secret,
+        hint,
+    })
+}
+
+/// 検証済みの内容を部屋に書き込み、鍵をかける。
+async fn write_placement(
+    link: &mut Link,
+    room: &mut Room,
+    placement: Placement,
+) -> laravel::Result<()> {
+    if let Some((url, host)) = placement.redirect {
         update!(link {
             url: url,
             host: host
         })
         .await?;
     }
-
     let now = laravel::now().timestamp();
-    let data = placed.data.to_string();
     update!(room {
-        plugin: plugin.id(),
-        data: Some(data),
-        stickers: stickers,
-        opens_at: opens_at,
-        once: once,
-        secret: secret,
-        hint: hint,
+        plugin: placement.plugin.id(),
+        data: Some(placement.data),
+        stickers: placement.stickers,
+        opens_at: placement.opens_at,
+        once: placement.once,
+        secret: placement.secret,
+        hint: placement.hint,
         locked_at: Some(now),
     })
-    .await?;
+    .await
+}
+
+// ---------------------------------------------------------------------------
+// やりたいことから始める：中身をつくって、最後に URL の言葉を決める
+// ---------------------------------------------------------------------------
+
+/// `/new/{plugin}`：そのプラグインの中身と URL の言葉を入れる画面。
+pub async fn new_room(
+    session: Session,
+    Params(id): Params<String>,
+) -> laravel::Result<laravel::view::View> {
+    let Some(plugin) = rooms::find(&id) else {
+        return Err(laravel::abort(404));
+    };
+    // 持ち主の印（訪問者トークン）を、つくる前から用意しておく。
+    rules::visitor(&session);
+    let p = PluginInfo::from(plugin);
+    let sticker_choices = STICKERS;
+    let catalog = rooms::catalog();
+    Ok(view("rooms.new", data! { p, sticker_choices, catalog }))
+}
+
+/// 入力された言葉（`clk.jp/` や `/` が付いていても可）。空なら None。
+fn wanted_code(input: &Input) -> Option<String> {
+    let raw = input.text("code")?;
+    let raw = raw.trim();
+    let raw = raw
+        .strip_prefix("https://")
+        .or_else(|| raw.strip_prefix("http://"))
+        .unwrap_or(raw);
+    let raw = raw
+        .strip_prefix("clk.jp")
+        .unwrap_or(raw)
+        .trim_start_matches('/');
+    (!raw.is_empty()).then(|| raw.to_owned())
+}
+
+/// `POST /new/{plugin}`：中身を検証してから部屋をつくり、置いて鍵をかける。
+pub async fn create_room(
+    settings: Section<Shortener>,
+    session: Session,
+    Params(id): Params<String>,
+    request: Request,
+) -> laravel::Result<Redirect> {
+    let locale = locale_of(&request);
+    let ip_hash = abuse::fingerprint(&request.ip().to_string());
+    let form: FormInput = request.validate().await?;
+    let mut input = form.into_input();
+    let t = |key: &str| translate(locale, key);
+    if rooms::find(&id).is_none() {
+        return Err(laravel::abort(404));
+    }
+    input.0.insert("plugin".to_owned(), Value::String(id));
+    let visitor = rules::visitor(&session);
+
+    // 言葉：指定があればそれ、なければランダム。
+    let code = match wanted_code(&input) {
+        Some(code) if rules::valid_code(&code) => code,
+        Some(_) => invalid!(code => t("Use letters, numbers, - _ or . (up to 32 characters).")),
+        None => Link::generate_code().await?,
+    };
+
+    // その言葉が使えるか（まだ無い、または自分が確保した空き部屋・期限切れの空き部屋なら使える）。
+    let existing = room_link(&code).await?;
+    let usable = match &existing {
+        None => Link::find_by_code(&code).await?.is_none(),
+        Some((_, room)) => {
+            room.is_empty() && (rules::is_owner(room, &visitor) || room.claim_expired())
+        }
+    };
+    if !usable {
+        invalid!(code => t("That word is already taken. Try another one!"));
+    }
+
+    // 中身を全部検証してから部屋をつくる（入力ミスで空き部屋を残さない）。
+    let placement = validate_placement(&settings, &input, locale, &ip_hash).await?;
+
+    let (mut link, mut room) = match existing {
+        Some((link, mut room)) => {
+            let now = laravel::now().timestamp();
+            update!(room {
+                owner: visitor.clone(),
+                claimed_at: now
+            })
+            .await?;
+            (link, room)
+        }
+        None => {
+            if !rules::claim_allowed(&ip_hash).await? {
+                invalid!(code => t("You're making rooms too fast. Please wait a bit."));
+            }
+            let link = match create!(Link {
+                code: code.clone(),
+                url: "",
+                host: "",
+                creator: ip_hash.clone(),
+                kind: KIND_ROOM
+            })
+            .await
+            {
+                Ok(link) => link,
+                Err(_) => invalid!(code => t("That word is already taken. Try another one!")),
+            };
+            let room = create!(Room {
+                link: &link,
+                plugin: EMPTY,
+                owner: visitor.clone(),
+                claimed_at: laravel::now().timestamp()
+            })
+            .await?;
+            (link, room)
+        }
+    };
+    write_placement(&mut link, &mut room, placement).await?;
 
     session.flash("placed", true);
     Ok(back(&code))
