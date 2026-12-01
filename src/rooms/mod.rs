@@ -115,6 +115,11 @@ pub trait Plugin: Sync {
     /// トップの「なにする？」に出す、やりたいこと（翻訳キー。例：Write a letter）。
     fn action(&self) -> &'static str;
 
+    /// 新しく置けるか。`false` は引退したプラグイン（置いてある部屋は今までどおり表示する）。
+    fn listed(&self) -> bool {
+        true
+    }
+
     /// 開け方（タイムカプセル・一度きり・合言葉）を付けられるか。
     fn gated(&self) -> bool {
         true
@@ -166,16 +171,23 @@ pub static PLUGINS: &[&dyn Plugin] = &[
     &plugins::quiz::Quiz,
     &plugins::guestbook::Guestbook,
     &plugins::poll::Poll,
-    &plugins::lottery::Lottery,
-    &plugins::omikuji::Omikuji,
+    &plugins::amida::Amida,
     &plugins::cracker::Cracker,
     &plugins::countdown::Countdown,
     &plugins::musicbox::MusicBox,
     &plugins::url::Url,
+    // 引退（あみだくじに統合）。置いてある部屋の表示と書き込みのためだけに残す。
+    &plugins::lottery::Lottery,
+    &plugins::omikuji::Omikuji,
 ];
 
 pub fn find(id: &str) -> Option<&'static dyn Plugin> {
     PLUGINS.iter().copied().find(|p| p.id() == id)
+}
+
+/// 新しく置けるプラグイン。
+pub fn find_listed(id: &str) -> Option<&'static dyn Plugin> {
+    find(id).filter(|p| p.listed())
 }
 
 /// テンプレート向けのプラグイン情報。
@@ -209,5 +221,130 @@ impl From<&dyn Plugin> for PluginInfo {
 }
 
 pub fn catalog() -> Vec<PluginInfo> {
-    PLUGINS.iter().map(|p| PluginInfo::from(*p)).collect()
+    PLUGINS
+        .iter()
+        .filter(|p| p.listed())
+        .map(|p| PluginInfo::from(*p))
+        .collect()
+}
+
+/// 部屋の名前から、置くものを 3 つおすすめする（言葉にふくまれるキーワードで決める）。
+pub fn suggest(code: &str) -> [&'static str; 3] {
+    let code = code.to_lowercase();
+    const RULES: &[(&[&str], [&str; 3])] = &[
+        (
+            &["誕", "birthday", "bday", "おめでと", "祝", "congrats"],
+            ["guestbook", "cracker", "letter"],
+        ),
+        (
+            &["卒業", "寄せ書き", "ありがと", "thank", "送別", "引退"],
+            ["guestbook", "letter", "countdown"],
+        ),
+        (
+            &[
+                "打ち上げ",
+                "どっち",
+                "which",
+                "vote",
+                "投票",
+                "決め",
+                "席",
+                "おごり",
+                "party",
+            ],
+            ["poll", "amida", "guestbook"],
+        ),
+        (
+            &[
+                "くじ",
+                "抽選",
+                "lottery",
+                "罰ゲーム",
+                "当番",
+                "あみだ",
+                "amida",
+            ],
+            ["amida", "poll", "guestbook"],
+        ),
+        (
+            &["占", "運勢", "おみくじ", "fortune", "相性", "love"],
+            ["amida", "affinity", "quiz"],
+        ),
+        (
+            &["クイズ", "quiz", "わたしのこと", "私のこと", "知ってる"],
+            ["quiz", "affinity", "poll"],
+        ),
+        (
+            &[
+                "まで",
+                "カウント",
+                "countdown",
+                "ライブ",
+                "live",
+                "受験",
+                "テスト",
+                "旅行",
+            ],
+            ["countdown", "guestbook", "poll"],
+        ),
+        (
+            &[
+                "秘密",
+                "ひみつ",
+                "secret",
+                "告白",
+                "好き",
+                "手紙",
+                "letter",
+                "へ",
+            ],
+            ["letter", "voice", "musicbox"],
+        ),
+        (
+            &[
+                "声",
+                "ボイス",
+                "voice",
+                "歌",
+                "曲",
+                "song",
+                "music",
+                "メロディ",
+            ],
+            ["voice", "musicbox", "letter"],
+        ),
+    ];
+    RULES
+        .iter()
+        .find(|(words, _)| words.iter().any(|w| code.contains(w)))
+        .map_or(["letter", "poll", "guestbook"], |(_, ids)| *ids)
+}
+
+/// おすすめ順に並べたカタログ（おすすめ 3 つが先頭）。
+pub fn catalog_for(code: &str) -> Vec<PluginInfo> {
+    let picks = suggest(code);
+    let mut list = catalog();
+    list.sort_by_key(|p| {
+        picks
+            .iter()
+            .position(|id| *id == p.id)
+            .unwrap_or(picks.len())
+    });
+    list
+}
+
+#[cfg(test)]
+mod suggest_tests {
+    use super::*;
+
+    #[test]
+    fn suggests_by_words_in_the_room_name() {
+        assert_eq!(suggest("2年B組の打ち上げ"), ["poll", "amida", "guestbook"]);
+        assert_eq!(suggest("ゆいの誕プレ"), ["guestbook", "cracker", "letter"]);
+        assert_eq!(suggest("xyz"), ["letter", "poll", "guestbook"]);
+        let ids: Vec<_> = catalog_for("卒業式").iter().map(|p| p.id).collect();
+        assert_eq!(&ids[..3], ["guestbook", "letter", "countdown"]);
+        assert_eq!(ids.len(), PLUGINS.iter().filter(|p| p.listed()).count());
+        assert!(!ids.contains(&"lottery") && !ids.contains(&"omikuji"));
+    }
 }

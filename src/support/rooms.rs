@@ -6,7 +6,7 @@ use laravel::time::{SignedDuration, Timestamp, civil};
 use sha2::{Digest, Sha256};
 
 use crate::config::Shortener;
-use crate::models::Room;
+use crate::models::{Room, RoomOpen};
 use crate::support::abuse;
 
 /// 部屋に貼れるステッカー。
@@ -22,6 +22,8 @@ pub const MAX_NAME_CHARS: usize = 20;
 pub const MAX_TITLE_CHARS: usize = 60;
 pub const MAX_SECRET_CHARS: usize = 40;
 pub const MAX_HINT_CHARS: usize = 80;
+/// 先着 N 人の上限。
+pub const MAX_OPEN_LIMIT: i64 = 100;
 pub const MAX_ENTRIES: u64 = 300;
 /// この人数から通報されたら自動で非公開にする。
 pub const REPORTS_TO_HIDE: u64 = 3;
@@ -30,6 +32,7 @@ pub const REPORTS_TO_HIDE: u64 = 3;
 const RESERVED: &[&str] = &[
     "shorten",
     "go",
+    "check",
     "new",
     "og.png",
     "up",
@@ -229,30 +232,54 @@ pub enum Gate {
     Capsule,
     /// 合言葉：正解するまで見られない。
     Secret,
-    /// 一度きり：まだ誰も開けていない（開封ボタン）。
+    /// 先着 N 人：まだ開けていない、枠も残っている（開封ボタン）。
     Unopened,
-    /// 一度きり：もう誰かが開けた。
+    /// 先着 N 人：もう N 人が開けた。
     AlreadyOpened,
 }
 
-pub fn gate(room: &Room, visitor: &str, session: &Session, code: &str) -> Option<Gate> {
+pub async fn gate(
+    room: &Room,
+    visitor: &str,
+    session: &Session,
+    code: &str,
+) -> laravel::Result<Option<Gate>> {
     if room
         .opens_at
         .is_some_and(|at| at > laravel::now().timestamp())
     {
-        return Some(Gate::Capsule);
+        return Ok(Some(Gate::Capsule));
     }
     if room.secret.is_some() && !unlocked(session, code) {
-        return Some(Gate::Secret);
+        return Ok(Some(Gate::Secret));
     }
-    if room.once {
-        return match &room.opener {
-            None => Some(Gate::Unopened),
-            Some(opener) if opener == visitor => None,
-            Some(_) => Some(Gate::AlreadyOpened),
-        };
+    if let Some(limit) = room.open_limit {
+        if has_opened(room, visitor).await? {
+            return Ok(None);
+        }
+        return Ok(Some(if opens(room).await? < limit as u64 {
+            Gate::Unopened
+        } else {
+            Gate::AlreadyOpened
+        }));
     }
-    None
+    Ok(None)
+}
+
+/// 先着 N 人の部屋を開けた人数。
+pub async fn opens(room: &Room) -> laravel::Result<u64> {
+    RoomOpen::query()
+        .filter(RoomOpen::room_id.eq(room.id))
+        .count()
+        .await
+}
+
+pub async fn has_opened(room: &Room, visitor: &str) -> laravel::Result<bool> {
+    Ok(RoomOpen::query()
+        .filter(RoomOpen::room_id.eq(room.id) & RoomOpen::visitor.eq(visitor.to_owned()))
+        .count()
+        .await?
+        > 0)
 }
 
 pub fn unlocked(session: &Session, code: &str) -> bool {

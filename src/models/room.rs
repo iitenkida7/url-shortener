@@ -21,11 +21,14 @@ pub struct Room {
     pub data: Option<String>,
     pub stickers: Option<String>,
     pub opens_at: Option<Timestamp>,
+    /// 旧「一度きり」。今は `open_limit` を使う（移行済み）。
     #[default]
     pub once: bool,
     pub opened_at: Option<Timestamp>,
     #[serde(skip)]
     pub opener: Option<String>,
+    /// 先着 N 人だけが見られる（空なら誰でも）。
+    pub open_limit: Option<i64>,
     #[serde(skip)]
     pub secret: Option<String>,
     pub hint: Option<String>,

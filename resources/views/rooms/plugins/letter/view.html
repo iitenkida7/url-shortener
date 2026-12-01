@@ -4,5 +4,5 @@
          style="background: {{ colors[0] }}; color: {{ colors[1] }}; background-image: repeating-linear-gradient(transparent, transparent 35px, rgb(0 0 0 / .06) 35px, rgb(0 0 0 / .06) 36px);">
   <div class="mb-3 text-3xl">💌</div>
   <p class="text-[19px] leading-[36px] font-bold whitespace-pre-wrap break-words">{{ data.body }}</p>
-  <p class="mt-6 text-right text-xs opacity-60">— clk.jp/{{ code }}</p>
+  <p class="mt-6 text-right text-sm font-bold opacity-70">— {{ data.from if data.from else __("a secret someone") }}</p>
 </section>

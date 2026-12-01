@@ -7,6 +7,9 @@ use crate::support::rooms::{MAX_TEXT_CHARS, check_text};
 
 pub struct Letter;
 
+/// 差出人の最大文字数。
+pub const MAX_FROM_CHARS: usize = 20;
+
 pub const PAPERS: &[&str] = &["pink", "lavender", "mint", "lemon", "night"];
 
 impl Plugin for Letter {
@@ -32,6 +35,10 @@ impl Plugin for Letter {
             .text("paper")
             .filter(|p| PAPERS.contains(&p.as_str()))
             .unwrap_or_else(|| PAPERS[0].to_owned());
-        Ok(Placed::data(json!({ "body": body, "paper": paper })))
+        // 差出人は任意。空なら「ひみつ」と表示する。
+        let from = check_text(input.text("from").as_deref(), MAX_FROM_CHARS, false)?;
+        Ok(Placed::data(
+            json!({ "body": body, "paper": paper, "from": from }),
+        ))
     }
 }

@@ -1,0 +1,28 @@
+<label class="block">
+  <span class="label">{{ __("Title (optional)") }}</span>
+  <input class="field" name="f[amida_title]" maxlength="40" placeholder="{{ __("e.g. Who buys the ice cream?") }}">
+</label>
+
+<span class="label mt-4">{{ __("Results at the bottom (2–8)") }}</span>
+<div class="grid grid-cols-2 gap-1.5">
+  {% for i in range(8) %}
+    <input class="field py-2.5 text-[15px]" name="l[goals][]" maxlength="20" {% if i < 2 %}required{% endif %}
+           placeholder="{{ [__('e.g. Pays'), __('e.g. Safe!'), __('e.g. Great luck'), __('e.g. Sings first')][i] if i < 4 else __('Result :n', n=(i + 1)) }}">
+  {% endfor %}
+</div>
+<p class="mt-1.5 text-xs text-muted">{{ __("The ladder is drawn at random. Nobody — not even you — can change it later.") }}</p>
+
+<fieldset class="mt-5">
+  <legend class="label">{{ __("How lines are picked") }}</legend>
+  <div class="grid gap-2">
+    {% for value, name, desc in [["deck", "One line per person", "Once a line is picked, it's gone. Results are shown to everyone."], ["free", "Anyone, any line", "Like fortune slips: everyone picks freely and only sees their own result."]] %}
+      <label class="cursor-pointer">
+        <input class="peer sr-only" type="radio" name="f[mode]" value="{{ value }}" {% if loop.first %}checked{% endif %}>
+        <span class="block rounded-2xl bg-field px-4 py-3 transition peer-checked:bg-accent-soft peer-focus-visible:ring-4 peer-focus-visible:ring-accent/30">
+          <span class="block text-sm font-black">{{ __(name) }}</span>
+          <span class="block text-xs text-muted">{{ __(desc) }}</span>
+        </span>
+      </label>
+    {% endfor %}
+  </div>
+</fieldset>

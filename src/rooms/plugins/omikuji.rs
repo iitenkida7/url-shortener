@@ -1,3 +1,4 @@
+//! （引退：あみだくじに統合。置いてある部屋のためだけに残す）
 //! 🔮 おみくじ：持ち主が作るオリジナルおみくじ。1 日 1 回、その日のその人の結果は決まっている。
 //! 運勢の出方は「ふつう / 大吉だらけ / 凶しか出ない」から選べる。
 
@@ -50,6 +51,9 @@ impl Plugin for Omikuji {
         "Make fortune slips"
     }
     fn gated(&self) -> bool {
+        false
+    }
+    fn listed(&self) -> bool {
         false
     }
 
