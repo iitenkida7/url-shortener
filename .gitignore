@@ -1,3 +1,5 @@
 /target
 .env
 /storage/*.sqlite*
+# OG 画像用のフォント（Docker のビルド時に取得する。ローカルは任意で置く）
+/resources/fonts/*.ttf

@@ -20,6 +20,11 @@
       <button class="btn btn-primary btn-sm" type="button" data-copy="{{ short_url }}"><span data-label>{{ __("Send to someone else") }}</span></button>
       <a class="btn btn-sm" href="/#rooms">💘 {{ __("Make your own match room") }}</a>
     </div>
+    <div class="mt-4">
+      {% set share_url = short_url %}
+      {% set share_text = __(":a × :b = :v% 💘 Check yours too", a=data.name, b=latest.name, v=v) %}
+      {% include "partials.share" %}
+    </div>
   {% endif %}
 
   {% if not is_owner %}

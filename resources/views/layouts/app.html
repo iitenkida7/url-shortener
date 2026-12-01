@@ -7,9 +7,19 @@
   <meta name="description" content="{% block description %}{{ __("Make a URL with any word you like and put a letter, voice message, poll, message board or link in it. First come, first served.") }}{% endblock %}">
   <meta name="theme-color" content="#fff4f9" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#170c20" media="(prefers-color-scheme: dark)">
+  {# シェアされたときの見え方。ページごとに og_* ブロックで上書きする。画像は /og.png と /{code}/og.png。 #}
   <meta property="og:site_name" content="{{ host }}">
   <meta property="og:type" content="website">
-  <meta name="twitter:card" content="summary">
+  <meta property="og:locale" content="{{ 'ja_JP' if locale == 'ja' else 'en_US' }}">
+  <meta property="og:url" content="{% block og_url %}{{ app_url }}/{% endblock %}">
+  <meta property="og:title" content="{% block og_title %}{{ __(":host — Put anything after the slash", host=host) }}{% endblock %}">
+  <meta property="og:description" content="{% block og_description %}{{ __("Make a URL with any word you like and put a letter, voice message, poll, message board or link in it. First come, first served.") }}{% endblock %}">
+  <meta property="og:image" content="{% block og_image %}{{ app_url }}/og.png{% endblock %}">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="{% block og_image_alt %}{{ __(":host — Put anything after the slash", host=host) }}{% endblock %}">
+  <meta name="twitter:card" content="summary_large_image">
   {# htmx: hx-on などの eval を使う機能は無効化（CSP で unsafe-eval を許可しない）。 #}
   <meta name="htmx-config" content='{"allowEval": false, "allowScriptTags": false, "historyCacheSize": 0}'>
   {% block meta %}{% endblock %}
@@ -172,6 +182,17 @@
     </div>
   </footer>
 
+  <script nonce="{{ csp_nonce() }}">
+    // スマホ標準の共有シート（対応している端末だけボタンを出す）。インスタのストーリーなどへもここから。
+    if (navigator.share) {
+      document.querySelectorAll('[data-native-share]').forEach((b) => b.classList.remove('hidden'));
+    }
+    document.addEventListener('click', async (event) => {
+      const button = event.target.closest('[data-native-share]');
+      if (!button) return;
+      try { await navigator.share({ title: document.title, text: button.dataset.text, url: button.dataset.url }); } catch {}
+    });
+  </script>
   <script nonce="{{ csp_nonce() }}">
     // コピーボタン：data-copy の値をクリップボードへ（htmx で差し替わった要素にも効くよう委譲）。
     document.addEventListener('click', async (event) => {

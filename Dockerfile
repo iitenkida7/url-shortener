@@ -24,7 +24,7 @@ RUN touch src/main.rs src/lib.rs \
 # ---- runtime ----
 FROM debian:bookworm-slim
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates tzdata sqlite3 \
+ && apt-get install -y --no-install-recommends ca-certificates tzdata sqlite3 fonts-noto-color-emoji curl \
  && rm -rf /var/lib/apt/lists/* \
  && useradd --system --uid 10001 --home /app app \
  && mkdir -p /data && chown app /data
@@ -32,6 +32,10 @@ RUN apt-get update \
 WORKDIR /app
 COPY --from=build /app/target/release/clk /app/clk
 COPY resources ./resources
+# OG 画像用の丸ゴシック（SIL OFL）。リポジトリには入れず、ビルド時に取得する。
+RUN mkdir -p resources/fonts \
+ && curl -fsSL -o resources/fonts/ZenMaruGothic-Black.ttf \
+      https://raw.githubusercontent.com/google/fonts/main/ofl/zenmarugothic/ZenMaruGothic-Black.ttf
 COPY docker-entrypoint.sh /app/docker-entrypoint.sh
 
 ENV APP_ENV=production \

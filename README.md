@@ -35,6 +35,13 @@ Nothing stores files: everything is text in SQLite and rendered or synthesized i
 
 The last batch of plugins was proposed by the PM and screened by a marketer review (approved: love match, quiz, lucky draw, fortune slips, party popper, countdown, music box; rejected: anonymous question box, scheduling, word chain).
 
+## Sharing
+
+- Every page has Open Graph / Twitter card tags. Images are PNGs rendered on the fly (`/og.png`, `/{code}/og.png`) from an SVG card with resvg — nothing is stored. They use Zen Maru Gothic (downloaded into the Docker image at build time) and Noto Color Emoji.
+- Room cards only tease what's inside (“You've got a letter 💌”, the poll question, “🔐 You need the password”…). Letter bodies and anything behind an opening option never appear in a card.
+- Crawlers usually send no `Accept-Language`, so a URL containing Japanese gets a Japanese card.
+- Share buttons (`partials/share.html`): the phone's share sheet (for Instagram stories and anything else), LINE, X, Threads, copy link and QR. Result screens (love match, quiz, lucky draw, fortune) share the result text.
+
 ## Short links
 
 - **`/`** — landing page: room finder and the classic link generator. Paste a URL and hit “Shorten” (`https://` is optional).

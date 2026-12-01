@@ -2,13 +2,21 @@
 
 {% block title %}{{ __("clk.jp/:code — a room", code=code) }}{% endblock %}
 {% block description %}{{ __("Someone left something here. Only people with the link can see it.") }}{% endblock %}
-{% block meta %}
-  <meta name="robots" content="noindex">
-  <meta property="og:title" content="{{ __("clk.jp/:code — a room", code=code) }}">
-  <meta property="og:description" content="{{ __("Someone left something here. Only people with the link can see it.") }}">
-{% endblock %}
+{% block meta %}<meta name="robots" content="noindex">{% endblock %}
+{% block og_url %}{{ app_url }}{{ path }}{% endblock %}
+{% block og_title %}clk.jp/{{ code }}{% if plugin %} — {{ __(plugin.name) }}{% endif %}{% endblock %}
+{% block og_description %}{% if state == "placed" %}{{ __("Someone left something here. Only people with the link can see it.") }}{% else %}{{ __("This room is still empty. The first person to open it owns it 👀") }}{% endif %}{% endblock %}
+{% block og_image %}{{ app_url }}{{ path }}/og.png{% endblock %}
+{% block og_image_alt %}clk.jp/{{ code }}{% endblock %}
 
 {% block content %}
+{% set teasers = {
+  "letter": "I left you a letter 💌", "voice": "I left you a voice message 🎙", "affinity": "Check our compatibility 💘",
+  "quiz": "How well do you know me? Take my quiz 🎯", "guestbook": "Write a line on the message board ✍️", "poll": "Vote please 🗳",
+  "lottery": "Come draw a lot 🎲", "omikuji": "Draw today's fortune 🔮", "cracker": "Help me celebrate 🎉",
+  "countdown": "Count down with me ⏰", "musicbox": "I made a melody for you 🎵", "url": "Open this 👀",
+} %}
+{% set share_teaser = __(teasers[plugin.id]) if (plugin and plugin.id in teasers) else __("This room is still empty. The first person to open it owns it 👀") %}
 <div class="wrap max-w-[680px]">
   {# 部屋の名前（URL） #}
   <div class="relative mt-2 mb-5 text-center">
@@ -85,10 +93,11 @@
     {% if session("placed") %}
       <section class="card mb-4 border-mint bg-mint-soft px-5 py-4" style="animation: pop .4s ease">
         <p class="font-black">🔒 {{ __("Locked! Now send this link to someone.") }}</p>
-        <div class="mt-3 flex flex-wrap gap-2">
-          <button class="btn btn-primary btn-sm" type="button" data-copy="{{ short_url }}"><span data-label>{{ __("Copy the link") }}</span></button>
-          <a class="btn btn-sm" href="https://line.me/R/msg/text/?{{ short_url | urlencode }}" target="_blank" rel="noopener">LINE</a>
-          <a class="btn btn-sm" href="https://x.com/intent/post?url={{ short_url | urlencode }}" target="_blank" rel="noopener">X</a>
+        <div class="mt-3 [&_[data-share-box]]:justify-start">
+          {% set share_url = short_url %}
+          {% set share_text = share_teaser %}
+          {% set share_qr = path ~ "/qr.svg" %}
+          {% include "partials.share" %}
         </div>
       </section>
     {% endif %}
@@ -148,6 +157,14 @@
       {% elif plugin %}
         {% include "rooms.plugins." ~ plugin.id ~ ".view" %}
       {% endif %}
+    </div>
+
+    <div class="mt-6 text-center">
+      <p class="mb-3 text-sm font-black text-ink-2">{{ __("Share this room") }}</p>
+      {% set share_url = short_url %}
+      {% set share_text = share_teaser %}
+      {% set share_qr = path ~ "/qr.svg" %}
+      {% include "partials.share" %}
     </div>
 
     {% if is_owner and (once or has_secret or opens_at) %}

@@ -61,7 +61,22 @@ pub async fn security_headers(request: Request, next: Next) -> Response {
 /// 言語を決めてビューに渡す（`locale`）。キャッシュが言語ごとに分かれるよう `Vary` を付ける。
 #[middleware]
 pub async fn localize(request: Request, next: Next) -> Response {
-    let locale = Locale::from_accept_language(request.header(header::ACCEPT_LANGUAGE));
+    // SNS のクローラーは Accept-Language を送らないことが多い。そのときは URL に日本語があれば日本語にする
+    // （clk.jp/ゆいの誕プレ のシェアカードが日本語になるように）。
+    let locale = match request.header(header::ACCEPT_LANGUAGE) {
+        Some(value) => Locale::from_accept_language(Some(value)),
+        None => {
+            let path = percent_encoding::percent_decode_str(request.path()).decode_utf8_lossy();
+            if path
+                .chars()
+                .any(|c| matches!(c as u32, 0x3040..=0x30ff | 0x3400..=0x9fff))
+            {
+                Locale::Ja
+            } else {
+                Locale::En
+            }
+        }
+    };
     laravel::view::share("locale", locale);
 
     let mut response = next.run(request).await;
