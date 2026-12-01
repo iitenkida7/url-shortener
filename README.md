@@ -1,9 +1,43 @@
-# clk.jp — short links with public analytics
+# clk.jp — put anything after the slash
 
-A free, no-sign-up URL shortener built with [Laravel for Rust](https://crates.io/crates/laravel-rust) (`laravel-rust` 0.1.2) and SQLite.
-Live at **https://clk.jp**.
+**`clk.jp/any-word`** (Japanese works too) is a *room*. The first person to open it owns it and can put one thing inside — a letter, a voice message, a quiz, a poll, a link… Once placed, it's locked forever. First come, first served.
 
-- **`/`** — landing page and link generator. Paste a URL and hit “Shorten” (`https://` is optional).
+It's also a free, no-sign-up URL shortener with public analytics. Built with [Laravel for Rust](https://crates.io/crates/laravel-rust) (`laravel-rust` 0.1.2) and SQLite. Live at **https://clk.jp**.
+
+## Rooms
+
+- Opening an unknown code creates a room (bots don't). The first human visitor owns it — ownership lives in their browser session — and has 24 hours to place something; after that, the next visitor gets the room. Abandoned empty rooms are cleaned up after a week.
+- Every visit is logged like a short link (`/{code}+` shows the owner analytics).
+- Once something is placed, the room never changes. Message boards and polls can be closed by the owner.
+- Opening options for letters, voice messages and links: ⏳ time capsule, 💣 one-time, 🔐 password with a riddle hint.
+- Safety: no links in text, per-IP limits on claiming/posting, a report button (3 reporters hide a room), `links:block`.
+
+### Plugins (one feature = one plugin)
+
+| | Plugin | What it does |
+|---|---|---|
+| 💌 | `letter` | A message on letter paper, with stickers |
+| 💘 | `affinity` | Friends type their name to get a compatibility %; only the owner sees who checked |
+| 🎙 | `voice` | Text read aloud in a chosen voice (browser speech synthesis — no audio files) |
+| 🎯 | `quiz` | “How well do you know me?” 3–5 questions, score card, ranking |
+| 🖊 | `guestbook` | Everyone writes one line |
+| 🗳 | `poll` | 2–4 choices, one vote each, results after voting |
+| 🎲 | `lottery` | Everyone draws once; optional “while supplies last” |
+| 🔮 | `omikuji` | Custom fortune slips, one draw a day (normal / lucky / cursed-only) |
+| 🎉 | `cracker` | Mash a button to send congrats; total + top 3 |
+| ⏰ | `countdown` | Countdown with “waiting together” |
+| 🎵 | `musicbox` | Tap a melody (or a public-domain preset); Web Audio playback |
+| 🔗 | `url` | A short link with the name you chose |
+
+Nothing stores files: everything is text in SQLite and rendered or synthesized in the browser.
+
+**Adding a plugin:** implement `rooms::Plugin` in `src/rooms/plugins/<id>.rs` (validate the place form → `data` JSON; optionally validate visitor entries), add `resources/views/rooms/plugins/<id>/form.html` and `view.html`, register it in `rooms::PLUGINS`, and add strings to `lang/ja.json`. Storage, ownership, opening options, limits and reports are handled by `http/controllers/rooms.rs`; no schema changes are needed (plugin data lives in `rooms.data`, visitor entries in `room_entries`).
+
+The last batch of plugins was proposed by the PM and screened by a marketer review (approved: love match, quiz, lucky draw, fortune slips, party popper, countdown, music box; rejected: anonymous question box, scheduling, word chain).
+
+## Short links
+
+- **`/`** — landing page: room finder and the classic link generator. Paste a URL and hit “Shorten” (`https://` is optional).
 - **`/{code}`** — redirects (302) to the destination and records the click.
 - **`/{code}+`** — public analytics anyone can view: daily clicks, hour of day, referrers, devices, browsers, OS and languages.
 - **`/{code}/qr.svg`** — QR code.
@@ -123,19 +157,20 @@ Follows Laravel for Rust conventions: the app is the library crate `app`; the `c
 
 ```
 src/
+  rooms/                  plugin trait + registry (mod.rs) and one file per plugin (plugins/)
   main.rs                 entry point (app::configure().run())
   lib.rs                  the `app` crate
   app.rs                  Application::configure(): middleware, views, routes, migrations, ticks
   config.rs               `Shortener` config section (#[derive(Section)], discovered automatically)
   routes/web.rs           web routes (with Throttle)
   http/
-    controllers/          home (landing page, create) / links (redirect, QR) / stats (analytics)
+    controllers/          home (landing page, create) / links (redirect, QR) / rooms / stats (analytics)
     requests/             form input (#[laravel::input])
     resources.rs          view models
     middleware.rs         localize + security headers (#[middleware])
   models/                 Link / Click (#[model])
   console/links.rs        #[command] functions (links:block / unblock / recent, discovered automatically)
-  support/                abuse / analytics / format (view helpers) / lang (i18n) / maintenance
+  support/                abuse / analytics / format (view helpers) / lang (i18n) / maintenance / rooms (room rules)
   testing.rs              test app for #[laravel::test] (in-memory SQLite + refresh_database)
 database/migrations/      migrations
 lang/ja.json              Japanese translations

@@ -6,7 +6,7 @@ use laravel::http::{Next, Request, Response, middleware};
 
 use crate::support::lang::Locale;
 
-/// 外部から読むのは CDN（Tailwind・htmx、SRI つき）と Turnstile（任意）だけ。
+/// 外部から読むのは CDN（Tailwind・htmx、SRI つき）、Google Fonts（丸ゴシック）、Turnstile（任意）だけ。
 ///
 /// - インラインの `<script>` はリクエストごとの nonce（`{{ csp_nonce() }}`）があるものだけ実行できる。
 /// - htmx の eval 系機能は無効化しているので `unsafe-eval` は許可しない。
@@ -16,7 +16,8 @@ fn content_security_policy(nonce: &str) -> String {
     format!(
         "default-src 'self'; \
          script-src 'self' 'nonce-{nonce}' https://cdn.jsdelivr.net https://challenges.cloudflare.com; \
-         style-src 'self' 'unsafe-inline'; \
+         style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; \
+         font-src 'self' https://fonts.gstatic.com; \
          img-src 'self' data:; \
          frame-src https://challenges.cloudflare.com; \
          connect-src 'self' https://challenges.cloudflare.com; \

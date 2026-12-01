@@ -1,0 +1,32 @@
+<label class="block">
+  <span class="label">{{ __("What should it say?") }}</span>
+  <textarea class="field min-h-28 resize-y" name="f[voice_text]" required maxlength="200" placeholder="{{ __("Happy birthday!! Love you forever 🎂") }}" data-voice-text></textarea>
+</label>
+<fieldset class="mt-4">
+  <legend class="label">{{ __("Voice") }}</legend>
+  <div class="grid grid-cols-3 gap-2">
+    {% for v, name, pitch, rate in [["normal", "Normal", 1.0, 1.0], ["cute", "Cute", 1.8, 1.1], ["low", "Deep", 0.4, 0.9], ["robot", "Robot", 0.1, 0.8], ["fast", "Rapid-fire", 1.2, 1.9], ["sleepy", "Sleepy", 0.8, 0.6]] %}
+      <label class="cursor-pointer">
+        <input class="peer sr-only" type="radio" name="f[voice]" value="{{ v }}" data-pitch="{{ pitch }}" data-rate="{{ rate }}" {% if loop.first %}checked{% endif %}>
+        <span class="block rounded-2xl border-2 border-line bg-surface px-2 py-2.5 text-center text-sm font-bold transition peer-checked:border-accent peer-checked:bg-accent-soft">{{ __(name) }}</span>
+      </label>
+    {% endfor %}
+  </div>
+</fieldset>
+<button class="btn btn-sm mt-3" type="button" data-voice-preview>🔊 {{ __("Preview") }}</button>
+<script nonce="{{ csp_nonce() }}">
+  (() => {
+    const button = document.currentScript.previousElementSibling;
+    const form = button.closest('form');
+    button.addEventListener('click', () => {
+      const text = form.querySelector('[data-voice-text]').value.trim();
+      const voice = form.querySelector('input[name="f[voice]"]:checked');
+      if (!text || !('speechSynthesis' in window)) return;
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = /[぀-ヿ一-鿿]/.test(text) ? 'ja-JP' : 'en-US';
+      u.pitch = parseFloat(voice.dataset.pitch); u.rate = parseFloat(voice.dataset.rate);
+      speechSynthesis.speak(u);
+    });
+  })();
+</script>

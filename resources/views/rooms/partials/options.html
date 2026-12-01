@@ -1,0 +1,38 @@
+{# 置くときの共通オプション：ステッカーと開け方。p はプラグイン情報。 #}
+<fieldset class="mt-6">
+  <legend class="label">{{ __("Stickers (up to 3)") }}</legend>
+  <div class="flex flex-wrap gap-2">
+    {% for s in sticker_choices %}
+      <label class="cursor-pointer">
+        <input class="peer sr-only" type="checkbox" name="l[stickers][]" value="{{ s }}">
+        <span class="grid size-11 place-items-center rounded-2xl border-2 border-line bg-surface text-xl transition peer-checked:scale-110 peer-checked:border-accent peer-checked:bg-accent-soft peer-focus-visible:ring-4 peer-focus-visible:ring-accent/30">{{ s }}</span>
+      </label>
+    {% endfor %}
+  </div>
+</fieldset>
+
+{% if p.gated %}
+  <details class="mt-5 rounded-2xl bg-lavender-soft/60 px-4 py-3">
+    <summary class="cursor-pointer text-sm font-black text-ink-2">🎁 {{ __("How it opens (optional)") }}</summary>
+    <div class="mt-3 grid gap-4">
+      <label class="block">
+        <span class="label">⏳ {{ __("Time capsule — can't be opened until") }}</span>
+        <input class="field" type="datetime-local" name="f[opens_at]">
+      </label>
+      <label class="flex items-start gap-3">
+        <input class="mt-1 size-5 accent-[var(--color-accent)]" type="checkbox" name="f[once]" value="1">
+        <span><span class="block text-sm font-bold">💣 {{ __("One-time only") }}</span><span class="block text-xs text-muted">{{ __("Only the first person to open it can see it.") }}</span></span>
+      </label>
+      <div class="grid gap-2 sm:grid-cols-2">
+        <label class="block">
+          <span class="label">🔐 {{ __("Password") }}</span>
+          <input class="field" name="f[secret]" maxlength="40" placeholder="{{ __("e.g. our secret word") }}" autocapitalize="off">
+        </label>
+        <label class="block">
+          <span class="label">💭 {{ __("Hint (riddle)") }}</span>
+          <input class="field" name="f[hint]" maxlength="80" placeholder="{{ __("e.g. Where did we first meet?") }}">
+        </label>
+      </div>
+    </div>
+  </details>
+{% endif %}

@@ -1,0 +1,15 @@
+<label class="block">
+  <span class="label">{{ __("Your message") }}</span>
+  <textarea class="field min-h-36 resize-y leading-relaxed" name="f[body]" required maxlength="280" placeholder="{{ __("Something you've never told anyone…") }}"></textarea>
+</label>
+<fieldset class="mt-4">
+  <legend class="label">{{ __("Paper") }}</legend>
+  <div class="flex gap-2.5">
+    {% for paper, bg in [["pink", "#ffe0ee"], ["lavender", "#ece4ff"], ["mint", "#d9f7ef"], ["lemon", "#fff4cc"], ["night", "#2a1838"]] %}
+      <label class="cursor-pointer">
+        <input class="peer sr-only" type="radio" name="f[paper]" value="{{ paper }}" {% if loop.first %}checked{% endif %}>
+        <span class="block size-10 rounded-full border-2 border-white shadow ring-2 ring-line transition peer-checked:scale-110 peer-checked:ring-4 peer-checked:ring-accent" style="background: {{ bg }}" title="{{ paper }}"></span>
+      </label>
+    {% endfor %}
+  </div>
+</fieldset>

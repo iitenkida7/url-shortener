@@ -1,0 +1,193 @@
+{% extends "layouts.app" %}
+
+{% block title %}{{ __("clk.jp/:code — a room", code=code) }}{% endblock %}
+{% block description %}{{ __("Someone left something here. Only people with the link can see it.") }}{% endblock %}
+{% block meta %}
+  <meta name="robots" content="noindex">
+  <meta property="og:title" content="{{ __("clk.jp/:code — a room", code=code) }}">
+  <meta property="og:description" content="{{ __("Someone left something here. Only people with the link can see it.") }}">
+{% endblock %}
+
+{% block content %}
+<div class="wrap max-w-[680px]">
+  {# 部屋の名前（URL） #}
+  <div class="relative mt-2 mb-5 text-center">
+    <span class="sparkle -top-1 left-4 text-xl" style="animation: floaty 3s ease-in-out infinite">✦</span>
+    <span class="sparkle top-6 right-6 text-sm text-lavender" style="animation: floaty 4s ease-in-out infinite">✦</span>
+    <div class="pill">{{ __("Room") }} {% if plugin %}· {{ plugin.icon }} {{ __(plugin.name) }}{% endif %}</div>
+    <h1 class="mt-3 font-black tracking-tight break-all text-[clamp(26px,7vw,40px)] leading-tight">
+      <span class="text-muted">clk.jp/</span><span class="bg-linear-to-r from-accent to-lavender bg-clip-text text-transparent">{{ code }}</span>
+    </h1>
+  </div>
+
+  {% if session("reported") %}
+    <p class="mb-4 rounded-2xl bg-lemon-soft px-4 py-3 text-sm font-bold text-ink" role="status">{{ __("Thanks for reporting. We'll take a look. 🙏") }}</p>
+  {% endif %}
+
+  {# ───────── まだ誰も持っていない（bot・上限） ───────── #}
+  {% if state == "unclaimed" %}
+    <section class="card px-6 py-10 text-center">
+      <div class="text-5xl">🚪</div>
+      <h2 class="mt-3 text-xl font-black">{{ __("This room is empty!") }}</h2>
+      <p class="mx-auto mt-2 max-w-[28em] text-pretty text-ink-2">{{ __("Open this link in your browser to claim it. The first person to open it gets to put something inside.") }}</p>
+    </section>
+
+  {# ───────── 誰かが確保したけど、まだ空っぽ ───────── #}
+  {% elif state == "taken" %}
+    <section class="card px-6 py-10 text-center">
+      <div class="text-5xl" style="animation: floaty 3s ease-in-out infinite">🫧</div>
+      <h2 class="mt-3 text-xl font-black">{{ __("Someone found this room first…") }}</h2>
+      <p class="mx-auto mt-2 max-w-[28em] text-pretty text-ink-2">{{ __("It's still empty. If nothing is placed by :time, the next person to open it gets it.", time=(claimed_until | date(__("%b %-d, %H:%M"), tz=tz))) }}</p>
+      <a class="btn mt-6" href="/#rooms">{{ __("Find your own room") }}</a>
+    </section>
+
+  {# ───────── 持ち主：置く ───────── #}
+  {% elif state == "place" %}
+    <section class="card relative overflow-hidden px-5 py-6 sm:px-7">
+      <div class="absolute -top-6 -right-6 size-28 rounded-full bg-lemon-soft" aria-hidden="true"></div>
+      <div class="relative">
+        <div class="text-4xl">🔑</div>
+        <h2 class="mt-2 text-[22px] leading-snug font-black text-balance">{{ __("You found this room first!") }}</h2>
+        <p class="mt-1.5 text-pretty text-ink-2">{{ __("Put one thing inside. Once you place it, it's locked forever — nobody can change it, not even you. Place it by :time or it goes to the next person.", time=(claimed_until | date(__("%b %-d, %H:%M"), tz=tz))) }}</p>
+      </div>
+    </section>
+
+    {% if error("plugin") or error("opens_at") or error("secret") %}
+      <p class="mt-4 rounded-2xl bg-bad-soft px-4 py-3 text-sm font-bold text-bad" role="alert">{{ error("plugin") or error("opens_at") or error("secret") }}</p>
+    {% endif %}
+
+    <h3 class="mt-7 mb-3 ml-1 text-sm font-black text-ink-2">{{ __("What will you put inside?") }}</h3>
+    <div class="grid gap-3">
+      {% for p in catalog %}
+        <details name="plugins" class="card group overflow-hidden open:ring-4 open:ring-accent/15" {% if old("f.plugin") == p.id %}open{% endif %}>
+          <summary class="flex cursor-pointer list-none items-center gap-4 px-5 py-4 [&::-webkit-details-marker]:hidden">
+            <span class="sticker size-12 shrink-0 text-[26px]" style="--r: {{ [-6, 4, -3, 6, -4, 3][loop.index0 % 6] }}deg; transform: rotate(var(--r))">{{ p.icon }}</span>
+            <span class="min-w-0 flex-1">
+              <span class="block font-black">{{ __(p.name) }}</span>
+              <span class="block text-[13px] leading-snug text-muted">{{ __(p.tagline) }}</span>
+            </span>
+            <span class="text-xl text-muted transition-transform group-open:rotate-45" aria-hidden="true">+</span>
+          </summary>
+          <form class="border-t-2 border-dashed border-line px-5 pt-5 pb-6" method="post" action="{{ path }}" autocomplete="off">
+            {{ csrf_field() }}
+            <input type="hidden" name="f[plugin]" value="{{ p.id }}">
+            {% include "rooms.plugins." ~ p.id ~ ".form" %}
+            {% include "rooms.partials.options" %}
+            <button class="btn btn-primary mt-6 h-13 w-full text-base" type="submit">🔒 {{ __("Place it and lock the room") }}</button>
+            <p class="mt-2 text-center text-xs text-muted">{{ __("You can't change it after this.") }}</p>
+          </form>
+        </details>
+      {% endfor %}
+    </div>
+
+  {# ───────── 置いた後 ───────── #}
+  {% else %}
+    {% if session("placed") %}
+      <section class="card mb-4 border-mint bg-mint-soft px-5 py-4" style="animation: pop .4s ease">
+        <p class="font-black">🔒 {{ __("Locked! Now send this link to someone.") }}</p>
+        <div class="mt-3 flex flex-wrap gap-2">
+          <button class="btn btn-primary btn-sm" type="button" data-copy="{{ short_url }}"><span data-label>{{ __("Copy the link") }}</span></button>
+          <a class="btn btn-sm" href="https://line.me/R/msg/text/?{{ short_url | urlencode }}" target="_blank" rel="noopener">LINE</a>
+          <a class="btn btn-sm" href="https://x.com/intent/post?url={{ short_url | urlencode }}" target="_blank" rel="noopener">X</a>
+        </div>
+      </section>
+    {% endif %}
+
+    {% if is_owner %}
+      <div class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-lavender-soft px-4 py-3 text-sm">
+        <span class="font-bold">👑 {{ __("This is your room") }} · 👣 {{ __(":count footprints", count=(footprints | num)) }}</span>
+        <span class="flex gap-2">
+          <button class="btn btn-sm" type="button" data-copy="{{ short_url }}"><span data-label>{{ __("Copy the link") }}</span></button>
+          <a class="btn btn-sm" href="{{ path }}+">{{ __("Analytics") }}</a>
+        </span>
+      </div>
+    {% endif %}
+
+    <div class="relative">
+      {# ステッカー #}
+      {% for s in stickers %}
+        <span class="sticker absolute z-10 size-12 text-[26px]"
+              style="--r: {{ [-12, 10, -6][loop.index0] }}deg; {{ ['top:-18px; left:-8px', 'top:-14px; right:-6px', 'bottom:-16px; right:18px'][loop.index0] }}; animation: floaty {{ 3 + loop.index0 }}s ease-in-out infinite">{{ s }}</span>
+      {% endfor %}
+
+      {% if gate == "capsule" %}
+        <section class="card px-6 py-10 text-center">
+          <div class="text-5xl">⏳</div>
+          <h2 class="mt-3 text-xl font-black">{{ __("Time capsule") }}</h2>
+          <p class="mt-2 text-ink-2">{{ __("This opens on :date.", date=(opens_at | date(__("%b %-d, %Y %H:%M"), tz=tz))) }}</p>
+          <p class="mt-4 font-mono text-3xl font-black tracking-tight text-accent" data-countdown="{{ opens_at }}">…</p>
+        </section>
+      {% elif gate == "secret" %}
+        <section class="card px-6 py-8 text-center">
+          <div class="text-5xl">🔐</div>
+          <h2 class="mt-3 text-xl font-black">{{ __("Say the password") }}</h2>
+          {% if hint %}<p class="mt-2 text-ink-2">💭 {{ hint }}</p>{% endif %}
+          <form class="mx-auto mt-5 flex max-w-[360px] flex-col gap-2.5" method="post" action="{{ path }}/unlock" autocomplete="off">
+            {{ csrf_field() }}
+            <input class="field text-center" name="f[answer]" required maxlength="40" placeholder="{{ __("Password") }}" autocapitalize="off">
+            <button class="btn btn-primary w-full" type="submit">{{ __("Open") }}</button>
+          </form>
+          {% if error("answer") %}<p class="mt-3 text-sm font-bold text-bad" role="alert">{{ error("answer") }}</p>{% endif %}
+        </section>
+      {% elif gate == "unopened" %}
+        <section class="card px-6 py-10 text-center">
+          <div class="text-5xl" style="animation: floaty 2.5s ease-in-out infinite">💣</div>
+          <h2 class="mt-3 text-xl font-black">{{ __("One-time only") }}</h2>
+          <p class="mx-auto mt-2 max-w-[26em] text-pretty text-ink-2">{{ __("Only the first person to open this can see it. After that, it's gone for everyone else.") }}</p>
+          <form method="post" action="{{ path }}/open" class="mt-6">
+            {{ csrf_field() }}
+            <button class="btn btn-primary h-13 px-8 text-base" type="submit">{{ __("Open it (no going back)") }}</button>
+          </form>
+        </section>
+      {% elif gate == "already_opened" %}
+        <section class="card px-6 py-10 text-center">
+          <div class="text-5xl">🫥</div>
+          <h2 class="mt-3 text-xl font-black">{{ __("Someone already opened it") }}</h2>
+          <p class="mt-2 text-ink-2">{{ __("This was a one-time message. Only the first person got to see it.") }}</p>
+        </section>
+      {% elif plugin %}
+        {% include "rooms.plugins." ~ plugin.id ~ ".view" %}
+      {% endif %}
+    </div>
+
+    {% if is_owner and (once or has_secret or opens_at) %}
+      <p class="mt-4 text-center text-xs text-muted">
+        {% if opens_at %}⏳ {{ __("Opens :date", date=(opens_at | date(__("%b %-d, %Y %H:%M"), tz=tz))) }} {% endif %}
+        {% if has_secret %}🔐 {{ __("Password protected") }} {% endif %}
+        {% if once %}💣 {{ __("One-time") }}{% endif %}
+        — {{ __("You can always see it because it's your room.") }}
+      </p>
+    {% endif %}
+
+    {% if not is_owner %}
+      <form class="mt-10 text-center" method="post" action="{{ path }}/report">
+        {{ csrf_field() }}
+        <button class="text-xs font-bold text-muted underline decoration-dotted underline-offset-4 hover:text-bad" type="submit">🚩 {{ __("Report this room") }}</button>
+      </form>
+    {% endif %}
+  {% endif %}
+
+  <div class="mt-10 text-center">
+    <a class="text-sm font-bold text-accent no-underline" href="/#rooms">✦ {{ __("Make your own room") }}</a>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+  <script nonce="{{ csp_nonce() }}">
+    // タイムカプセルのカウントダウン。
+    for (const el of document.querySelectorAll('[data-countdown]')) {
+      const at = Date.parse(el.dataset.countdown);
+      const tick = () => {
+        let s = Math.max(0, Math.floor((at - Date.now()) / 1000));
+        if (s === 0) { location.reload(); return; }
+        const d = Math.floor(s / 86400); s %= 86400;
+        const h = Math.floor(s / 3600); s %= 3600;
+        const m = Math.floor(s / 60); s %= 60;
+        el.textContent = (d ? d + 'd ' : '') + [h, m, s].map((n) => String(n).padStart(2, '0')).join(':');
+      };
+      tick(); setInterval(tick, 1000);
+    }
+  </script>
+  {% block plugin_scripts %}{% endblock %}
+{% endblock %}

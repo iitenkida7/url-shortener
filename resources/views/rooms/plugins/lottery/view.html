@@ -1,0 +1,40 @@
+{% set mine = my_entries[0] if my_entries else none %}
+{% set left = (data["items"] | length) - (counts | select | list | length) %}
+<section class="card px-5 py-7 sm:px-8">
+  <div class="text-center">
+    <div class="text-5xl" style="animation: floaty 2.4s ease-in-out infinite">🎲</div>
+    <h2 class="mt-2 text-[22px] font-black">{{ __("Lucky draw") }}</h2>
+    <p class="mt-1 text-sm text-muted">{{ __(":count drew", count=entry_count) }}{% if data.deck %} · {{ __(":count left", count=left) }}{% endif %}</p>
+  </div>
+
+  {% if mine %}
+    <div class="mx-auto mt-6 max-w-[340px] rounded-[28px] bg-linear-to-br from-mint-soft to-lemon-soft px-6 py-8 text-center" style="animation: pop .5s ease">
+      <p class="text-sm font-black text-ink-2">{{ __("You drew…") }}</p>
+      <p class="mt-2 text-[30px] leading-tight font-black break-words">{{ data["items"][mine.value] }}</p>
+    </div>
+  {% elif not is_owner %}
+    <form class="mx-auto mt-6 grid max-w-[340px] gap-2.5" method="post" action="{{ path }}/entry" autocomplete="off">
+      {{ csrf_field() }}
+      <input class="field text-center" name="f[entry_name]" maxlength="20" placeholder="{{ __("Your name (shown in the results)") }}">
+      <button class="btn btn-primary h-14 w-full text-lg" type="submit">{{ __("Draw!") }} 🎲</button>
+      {% if error("entry") %}<p class="text-sm font-bold text-bad" role="alert">{{ error("entry") }}</p>{% endif %}
+    </form>
+  {% endif %}
+
+  <h3 class="mt-8 mb-2 text-sm font-black text-ink-2">📋 {{ __("Items") }}</h3>
+  <ul class="flex flex-wrap gap-2">
+    {% for item in data["items"] %}
+      {% set used = data.deck and loop.index0 < (counts | length) and counts[loop.index0] > 0 %}
+      <li class="rounded-full border-2 border-line px-3 py-1 text-sm font-bold {{ 'line-through opacity-50' if used else '' }}">{{ item }}</li>
+    {% endfor %}
+  </ul>
+
+  {% if entries %}
+    <h3 class="mt-6 mb-2 text-sm font-black text-ink-2">🎟 {{ __("Results") }}</h3>
+    <ul class="grid gap-2">
+      {% for e in entries %}
+        <li class="flex justify-between gap-3 rounded-2xl bg-line-2 px-4 py-2.5 text-sm font-bold"><span class="truncate">{{ e.name or __("anonymous") }}{% if e.mine %} ({{ __("you") }}){% endif %}</span><span class="text-right">{{ data["items"][e.value] }}</span></li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+</section>
