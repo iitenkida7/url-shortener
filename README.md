@@ -64,7 +64,7 @@ CLI は不要。やることは **トークンを 1 つ登録するだけ**。
 1. Fly ダッシュボード → **Tokens** → 組織トークン（Org token）を作成
 2. GitHub のリポジトリ → Settings → Secrets and variables → Actions → **New repository secret**
    - Name: `FLY_API_TOKEN` / Secret: 1 のトークン
-   - 個人組織（personal）以外に作る場合は、Variables に `FLY_ORG`（組織の slug）も追加
+   - 組織は既定で `iitenkida7-742`。別の組織に作る場合は Variables に `FLY_ORG`（組織の slug）を追加
 3. Actions → `deploy` → **Run workflow**（以降は main に push するたびに自動デプロイ）
 
 初回の実行で、アプリ `clk-jp`・ボリューム `clk_data`（nrt, 1GB）・`APP_KEY`（ランダム生成、ログには出ない）を自動で作る。

@@ -16,7 +16,7 @@ concurrency:
 
 env:
   FLY_APP: clk-jp
-  FLY_ORG: ${{ vars.FLY_ORG || 'personal' }}
+  FLY_ORG: ${{ vars.FLY_ORG || 'iitenkida7-742' }}
   FLY_REGION: nrt
   FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
 
