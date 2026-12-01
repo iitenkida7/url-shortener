@@ -1,0 +1,315 @@
+//! アクセス解析：User-Agent などの分類と、統計ページ用の集計。
+
+use std::collections::HashMap;
+
+use laravel::db;
+use laravel::db::sqlx::AssertSqlSafe;
+use laravel::time::{SignedDuration, Timestamp};
+use serde::Serialize;
+
+use crate::settings::Settings;
+
+pub struct Visit {
+    pub browser: &'static str,
+    pub os: &'static str,
+    pub device: &'static str,
+    pub is_bot: bool,
+}
+
+const BOT_MARKERS: &[&str] = &[
+    "bot", "crawl", "spider", "slurp", "preview", "facebookexternalhit", "embedly", "curl/", "wget", "python",
+    "headless", "go-http", "java/", "okhttp", "axios", "node-fetch", "httpclient", "libwww", "scrapy", "phantomjs",
+    "lighthouse", "pingdom", "uptime", "monitor", "fetcher", "whatsapp", "skypeuripreview", "vkshare",
+];
+
+pub fn classify(user_agent: &str) -> Visit {
+    let ua = user_agent;
+    let lower = ua.to_ascii_lowercase();
+    let is_bot = lower.trim().is_empty() || BOT_MARKERS.iter().any(|m| lower.contains(m));
+
+    let device = if ua.contains("iPad") || ua.contains("Tablet") || (ua.contains("Android") && !ua.contains("Mobile")) {
+        "タブレット"
+    } else if ua.contains("Mobi") || ua.contains("iPhone") || ua.contains("iPod") || ua.contains("Android") {
+        "スマホ"
+    } else {
+        "PC"
+    };
+
+    let os = if ua.contains("iPhone") || ua.contains("iPad") || ua.contains("iPod") {
+        "iOS"
+    } else if ua.contains("Android") {
+        "Android"
+    } else if ua.contains("Windows") {
+        "Windows"
+    } else if ua.contains("CrOS") {
+        "ChromeOS"
+    } else if ua.contains("Mac OS X") || ua.contains("Macintosh") {
+        "macOS"
+    } else if ua.contains("Linux") {
+        "Linux"
+    } else {
+        "その他"
+    };
+
+    let browser = if ua.contains(" Line/") || ua.contains("Line/") {
+        "LINE"
+    } else if ua.contains("Instagram") {
+        "Instagram"
+    } else if ua.contains("FBAN") || ua.contains("FBAV") {
+        "Facebook"
+    } else if ua.contains("Edg/") || ua.contains("EdgiOS") || ua.contains("EdgA") {
+        "Edge"
+    } else if ua.contains("OPR/") || ua.contains("Opera") {
+        "Opera"
+    } else if ua.contains("SamsungBrowser") {
+        "Samsung"
+    } else if ua.contains("Firefox/") || ua.contains("FxiOS") {
+        "Firefox"
+    } else if ua.contains("CriOS") || ua.contains("Chrome/") {
+        "Chrome"
+    } else if ua.contains("Safari/") {
+        "Safari"
+    } else {
+        "その他"
+    };
+
+    Visit { browser, os, device, is_bot }
+}
+
+/// Referer をホスト名に要約する。直接アクセスは `None`。
+pub fn referrer_host(settings: &Settings, referer: Option<&str>) -> Option<String> {
+    let host = url::Url::parse(referer?).ok()?.host_str()?.to_ascii_lowercase();
+    let host = host.strip_prefix("www.").unwrap_or(&host).to_owned();
+    if !settings.own_host.is_empty() && host == settings.own_host {
+        return None;
+    }
+    let host = match host.as_str() {
+        "t.co" | "twitter.com" | "mobile.twitter.com" => "x.com".to_owned(),
+        "l.facebook.com" | "lm.facebook.com" | "m.facebook.com" => "facebook.com".to_owned(),
+        "l.instagram.com" => "instagram.com".to_owned(),
+        h if h.starts_with("google.") => "google".to_owned(),
+        _ => host,
+    };
+    Some(host.chars().take(255).collect())
+}
+
+/// Accept-Language の先頭の言語（例: `ja`, `en`）。
+pub fn language(accept_language: Option<&str>) -> Option<String> {
+    let first = accept_language?.split(',').next()?.split(';').next()?.trim();
+    let primary = first.split('-').next()?.to_ascii_lowercase();
+    (!primary.is_empty() && primary.len() <= 8 && primary != "*").then_some(primary)
+}
+
+// ---------------------------------------------------------------------------
+// 集計
+// ---------------------------------------------------------------------------
+
+#[derive(Serialize)]
+pub struct Bar {
+    pub label: String,
+    pub hint: String,
+    pub count: i64,
+    pub pct: f64,
+}
+
+#[derive(Serialize)]
+pub struct Item {
+    pub name: String,
+    pub count: i64,
+    /// 棒の長さ（最大値 = 100）。
+    pub pct: f64,
+    /// 全体に占める割合（%）。
+    pub share: f64,
+}
+
+#[derive(Serialize)]
+pub struct Report {
+    pub total: i64,
+    pub unique: i64,
+    pub today: i64,
+    pub last_7_days: i64,
+    pub bots: i64,
+    pub last_click: Option<String>,
+    pub peak_day: Option<String>,
+    pub peak_count: i64,
+    pub daily: Vec<Bar>,
+    pub hours: Vec<Bar>,
+    pub referrers: Vec<Item>,
+    pub browsers: Vec<Item>,
+    pub os: Vec<Item>,
+    pub devices: Vec<Item>,
+    pub languages: Vec<Item>,
+    pub countries: Vec<Item>,
+}
+
+pub const DAYS: i64 = 30;
+
+const LANGUAGE_NAMES: &[(&str, &str)] = &[
+    ("ja", "日本語"), ("en", "英語"), ("zh", "中国語"), ("ko", "韓国語"), ("es", "スペイン語"), ("fr", "フランス語"),
+    ("de", "ドイツ語"), ("pt", "ポルトガル語"), ("it", "イタリア語"), ("ru", "ロシア語"), ("th", "タイ語"),
+    ("vi", "ベトナム語"), ("id", "インドネシア語"),
+];
+
+async fn grouped(link_id: i64, column: &str, empty_label: &str, limit: i64) -> laravel::Result<Vec<Item>> {
+    let sql = format!(
+        "SELECT COALESCE({column}, '') AS k, COUNT(*) AS c FROM clicks \
+         WHERE link_id = ? AND is_bot = 0 GROUP BY k ORDER BY c DESC LIMIT {limit}"
+    );
+    let rows = db::query(AssertSqlSafe(sql)).bind(link_id).select().await?;
+    let mut items = Vec::new();
+    for row in &rows {
+        let key: String = row.try_get("k")?;
+        let count: i64 = row.try_get("c")?;
+        let name = if key.is_empty() { empty_label.to_owned() } else { key };
+        items.push(Item { name, count, pct: 0.0, share: 0.0 });
+    }
+    let total: i64 = db::query("SELECT COUNT(*) FROM clicks WHERE link_id = ? AND is_bot = 0")
+        .bind(link_id)
+        .scalar::<i64>()
+        .await?
+        .unwrap_or(0)
+        .max(1);
+    let max = items.iter().map(|i| i.count).max().unwrap_or(0).max(1);
+    for item in &mut items {
+        item.pct = (item.count as f64 / max as f64 * 100.0).round();
+        item.share = (item.count as f64 / total as f64 * 1000.0).round() / 10.0;
+    }
+    Ok(items)
+}
+
+pub async fn report(settings: &Settings, link_id: i64) -> laravel::Result<Report> {
+    let modifier = format!("{:+} seconds", settings.utc_offset_seconds());
+    let zone = settings.zone();
+    let today = Timestamp::now().to_zoned_datetime(zone.clone()).date();
+    let start = Timestamp::now()
+        .checked_sub(SignedDuration::from_hours(24 * (DAYS - 1)))
+        .unwrap_or(Timestamp::now())
+        .to_zoned_datetime(zone.clone())
+        .date();
+    let week_start = Timestamp::now()
+        .checked_sub(SignedDuration::from_hours(24 * 6))
+        .unwrap_or(Timestamp::now())
+        .to_zoned_datetime(zone.clone())
+        .date();
+
+    let totals = db::query(
+        "SELECT \
+           COALESCE(SUM(CASE WHEN is_bot = 0 THEN 1 ELSE 0 END), 0) AS total, \
+           COUNT(DISTINCT CASE WHEN is_bot = 0 THEN visitor END) AS uniq, \
+           COALESCE(SUM(CASE WHEN is_bot = 1 THEN 1 ELSE 0 END), 0) AS bots, \
+           MAX(CASE WHEN is_bot = 0 THEN created_at END) AS last_click \
+         FROM clicks WHERE link_id = ?",
+    )
+    .bind(link_id)
+    .select_one()
+    .await?;
+    let (total, unique, bots, last_click) = match &totals {
+        Some(row) => (
+            row.try_get::<i64, _>("total")?,
+            row.try_get::<i64, _>("uniq")?,
+            row.try_get::<i64, _>("bots")?,
+            row.try_get::<Option<String>, _>("last_click").unwrap_or(None),
+        ),
+        None => (0, 0, 0, None),
+    };
+
+    // 日別（表示タイムゾーン基準）。
+    let rows = db::query(AssertSqlSafe(
+        "SELECT date(created_at, ?) AS d, COUNT(*) AS c FROM clicks \
+         WHERE link_id = ? AND is_bot = 0 AND date(created_at, ?) >= ? GROUP BY d"
+            .to_owned(),
+    ))
+    .bind(modifier.clone())
+    .bind(link_id)
+    .bind(modifier.clone())
+    .bind(start.to_string())
+    .select()
+    .await?;
+    let mut by_day: HashMap<String, i64> = HashMap::new();
+    for row in &rows {
+        by_day.insert(row.try_get("d")?, row.try_get("c")?);
+    }
+    let weekdays = ["月", "火", "水", "木", "金", "土", "日"];
+    let mut daily = Vec::new();
+    let mut date = start;
+    loop {
+        let key = date.to_string();
+        let count = by_day.get(&key).copied().unwrap_or(0);
+        let weekday = weekdays[date.weekday().to_monday_zero_offset() as usize];
+        daily.push(Bar {
+            label: format!("{}/{}", date.month(), date.day()),
+            hint: format!("{}/{}（{weekday}）", date.month(), date.day()),
+            count,
+            pct: 0.0,
+        });
+        if date >= today {
+            break;
+        }
+        date = date.tomorrow().unwrap_or(today);
+    }
+    let today_count = daily.last().map(|b| b.count).unwrap_or(0);
+    let last_7_days: i64 = by_day
+        .iter()
+        .filter(|(d, _)| d.as_str() >= week_start.to_string().as_str())
+        .map(|(_, c)| c)
+        .sum();
+    let peak = daily.iter().max_by_key(|b| b.count).filter(|b| b.count > 0);
+    let (peak_day, peak_count) = peak.map_or((None, 0), |b| (Some(b.hint.clone()), b.count));
+    scale(&mut daily);
+
+    // 時間帯別。
+    let rows = db::query(
+        "SELECT CAST(strftime('%H', created_at, ?) AS INTEGER) AS h, COUNT(*) AS c FROM clicks \
+         WHERE link_id = ? AND is_bot = 0 GROUP BY h",
+    )
+    .bind(modifier.clone())
+    .bind(link_id)
+    .select()
+    .await?;
+    let mut by_hour = [0i64; 24];
+    for row in &rows {
+        let hour: i64 = row.try_get("h")?;
+        if (0..24).contains(&hour) {
+            by_hour[hour as usize] = row.try_get("c")?;
+        }
+    }
+    let mut hours: Vec<Bar> = by_hour
+        .iter()
+        .enumerate()
+        .map(|(h, &count)| Bar { label: h.to_string(), hint: format!("{h}時台"), count, pct: 0.0 })
+        .collect();
+    scale(&mut hours);
+
+    let mut languages = grouped(link_id, "language", "不明", 6).await?;
+    for item in &mut languages {
+        if let Some((_, name)) = LANGUAGE_NAMES.iter().find(|(code, _)| *code == item.name) {
+            item.name = (*name).to_owned();
+        }
+    }
+
+    Ok(Report {
+        total,
+        unique,
+        today: today_count,
+        last_7_days,
+        bots,
+        last_click,
+        peak_day,
+        peak_count,
+        daily,
+        hours,
+        referrers: grouped(link_id, "referrer", "ダイレクト / アプリ", 8).await?,
+        browsers: grouped(link_id, "browser", "その他", 6).await?,
+        os: grouped(link_id, "os", "その他", 6).await?,
+        devices: grouped(link_id, "device", "その他", 3).await?,
+        languages,
+        countries: grouped(link_id, "country", "不明", 6).await?,
+    })
+}
+
+fn scale(bars: &mut [Bar]) {
+    let max = bars.iter().map(|b| b.count).max().unwrap_or(0);
+    for bar in bars {
+        bar.pct = if max == 0 { 0.0 } else { (bar.count as f64 / max as f64 * 100.0).round() };
+    }
+}
