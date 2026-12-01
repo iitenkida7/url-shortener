@@ -17,20 +17,71 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      # FLY_API_TOKEN 未登録なら失敗させずにスキップ（初回セットアップ前の push 対策）
+      - name: Check token
+        id: token
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          if [ -z "$FLY_API_TOKEN" ]; then
+            echo "::warning::FLY_API_TOKEN が未登録のためデプロイをスキップしました"
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: superfly/flyctl-actions/setup-flyctl@master
+        if: steps.token.outputs.ok == 'true'
+
+      # 初回だけ：アプリ・ボリューム・APP_KEY が無ければ作る（2回目以降は何もしない）
+      - name: Bootstrap app (idempotent)
+        if: steps.token.outputs.ok == 'true'
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+          APP: clk-jp
+          REGION: nrt
+          FLY_ORG: ${{ vars.FLY_ORG || 'iitenkida7-742' }}
+        run: |
+          set -euo pipefail
+          if flyctl status --app "$APP" >/dev/null 2>&1; then
+            echo "app $APP: exists"
+          else
+            echo "app $APP: creating in org $FLY_ORG"
+            flyctl apps create "$APP" --org "$FLY_ORG"
+          fi
+
+          if [ "$(flyctl volumes list --app "$APP" --json | jq '[.[] | select(.name=="clk_data")] | length')" = "0" ]; then
+            echo "volume clk_data: creating"
+            flyctl volumes create clk_data --app "$APP" --region "$REGION" --size 1 --yes
+          else
+            echo "volume clk_data: exists"
+          fi
+
+          if flyctl secrets list --app "$APP" --json | grep -q '"APP_KEY"'; then
+            echo "secret APP_KEY: exists"
+          else
+            echo "secret APP_KEY: generating"
+            KEY="base64:$(openssl rand -base64 32)"
+            echo "::add-mask::$KEY"
+            flyctl secrets set APP_KEY="$KEY" --app "$APP" --stage
+          fi
 
       - name: Deploy to Fly.io
+        if: steps.token.outputs.ok == 'true'
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
         run: flyctl deploy --config fly.toml --remote-only
 
       # 🔴 SQLite + プロセス内レート制限のため単一インスタンスを毎回強制（冪等）
       - name: Enforce single instance
+        if: steps.token.outputs.ok == 'true'
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
         run: flyctl scale count 1 --app clk-jp --yes
 
       - name: Verify production
+        if: steps.token.outputs.ok == 'true'
         run: |
           URL="https://clk-jp.fly.dev"
           ok=
