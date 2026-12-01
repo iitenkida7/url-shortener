@@ -183,7 +183,10 @@ async fn one_time_messages_open_for_one_person(app: Application) {
     let first = app.get("/once").header("user-agent", BROWSER).await;
     first
         .assert_see("One-time only")
-        .assert_dont_see("only you");
+        .assert_dont_see("only you")
+        // シェアされると他人に先に開けられるので、シェアボタンは出さない
+        .assert_dont_see("Share this room")
+        .assert_see("Write back");
     let opened = app.post("/once/open").with_cookies_from(&first).await;
     app.get("/once")
         .with_cookies_from(&opened)
@@ -517,4 +520,64 @@ async fn previews_and_prefetches_never_open_a_one_time_message(app: Application)
         .await
         .assert_see("secret confession");
     assert!(room("only-you").await.opener.is_some());
+}
+
+#[laravel::test]
+async fn letters_show_the_sender_and_offer_a_reply_instead_of_sharing(app: Application) {
+    let owner = claim(&app, "/from-yui").await;
+    app.post("/from-yui")
+        .with_cookies_from(&owner)
+        .form([
+            ("f[plugin]", "letter"),
+            ("f[body]", "happy birthday"),
+            ("f[from]", "Yui"),
+        ])
+        .await;
+    app.get("/from-yui")
+        .header("user-agent", BROWSER)
+        .await
+        .assert_see("— Yui")
+        .assert_see("Write back")
+        .assert_see(r#"href="/new/letter""#)
+        .assert_dont_see("Share this room")
+        .assert_dont_see("Make your own room");
+
+    // 差出人なしは「ひみつ」。持ち主にはシェアが 1 か所だけ出る
+    let owner = claim(&app, "/no-name").await;
+    app.post("/no-name")
+        .with_cookies_from(&owner)
+        .form([("f[plugin]", "letter"), ("f[body]", "guess who")])
+        .await;
+    app.get("/no-name")
+        .header("user-agent", BROWSER)
+        .await
+        .assert_see("a secret someone");
+    let page = app.get("/no-name").with_cookies_from(&owner).await.text();
+    assert_eq!(page.matches("data-share-box>").count(), 1);
+
+    // みんなで使うもの（投票）は、受け取った人もシェアできる
+    let owner = claim(&app, "/vote-me").await;
+    app.post("/vote-me")
+        .with_cookies_from(&owner)
+        .form([
+            ("f[plugin]", "poll"),
+            ("f[question]", "Red or pink?"),
+            ("l[choices][]", "Red"),
+            ("l[choices][]", "Pink"),
+        ])
+        .await;
+    app.get("/vote-me")
+        .header("user-agent", BROWSER)
+        .await
+        .assert_see("Share this room")
+        .assert_dont_see("Write back");
+}
+
+#[laravel::test]
+async fn empty_rooms_suggest_three_things_from_the_name(app: Application) {
+    let page = claim(&app, "/class-party").await.text();
+    assert!(page.contains("Picks for this room"));
+    assert!(page.contains("More ideas (9)"));
+    let first = page.find(r#"value="poll""#).unwrap();
+    assert!(first < page.find(r#"value="letter""#).unwrap());
 }

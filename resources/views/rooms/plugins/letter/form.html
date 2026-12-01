@@ -2,6 +2,10 @@
   <span class="label">{{ __("Your message") }}</span>
   <textarea class="field min-h-36 resize-y leading-relaxed" name="f[body]" required maxlength="280" placeholder="{{ __("Something you've never told anyone…") }}"></textarea>
 </label>
+<label class="mt-4 block">
+  <span class="label">{{ __("From (optional)") }}</span>
+  <input class="field" name="f[from]" maxlength="20" placeholder="{{ __("Leave blank to stay secret") }}">
+</label>
 <fieldset class="mt-4">
   <legend class="label">{{ __("Paper") }}</legend>
   <div class="flex gap-2.5">

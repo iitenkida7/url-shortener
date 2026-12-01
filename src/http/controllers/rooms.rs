@@ -260,7 +260,7 @@ pub async fn show(
     let data = room.data_json();
     let stickers = room.sticker_list();
     let plugin = plugin.map(PluginInfo::from);
-    let catalog = rooms::catalog();
+    let catalog = rooms::catalog_for(&code);
     let sticker_choices = STICKERS;
     let footprints = link.clicks;
     let short_url = Shortener::short_url(&code);

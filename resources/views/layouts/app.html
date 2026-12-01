@@ -68,6 +68,8 @@
     @layer base {
       /* ダークモードは使わない。 */
       :root { color-scheme: light; --deco: rgb(255 255 255 / .12); }
+      /* 日本語の見出しは文節で改行する（「リッ／プ」のような切れ方を防ぐ）。 */
+      :lang(ja) :is(h1, h2, h3, summary, .text-balance) { word-break: auto-phrase; }
       /* 濃い地の上に飾りを置くときは黒 9%。 */
       [data-tone="dark"] { --deco: rgb(0 0 0 / .09); }
       body { font-feature-settings: "palt"; }
@@ -175,6 +177,14 @@
       const button = event.target.closest('[data-native-share]');
       if (!button) return;
       try { await navigator.share({ title: document.title, text: button.dataset.text, url: button.dataset.url }); } catch {}
+    });
+  </script>
+  <script nonce="{{ csp_nonce() }}">
+    // 開け方のチップを外した欄（非表示）は、入力が残っていても送らない。
+    document.addEventListener('submit', (event) => {
+      for (const panel of event.target.querySelectorAll('[data-opt-panel]')) {
+        if (!panel.offsetParent) panel.querySelectorAll('input').forEach((input) => { input.value = ''; });
+      }
     });
   </script>
   <script nonce="{{ csp_nonce() }}">

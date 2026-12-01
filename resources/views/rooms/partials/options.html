@@ -12,27 +12,35 @@
 </fieldset>
 
 {% if p.gated %}
-  <details class="mt-5 rounded-2xl bg-lavender-soft/60 px-4 py-3">
-    <summary class="cursor-pointer text-sm font-black text-ink-2">🎁 {{ __("How it opens (optional)") }}</summary>
-    <div class="mt-3 grid gap-4">
-      <label class="block">
-        <span class="label">⏳ {{ __("Time capsule — can't be opened until") }}</span>
-        <input class="field" type="datetime-local" name="f[opens_at]">
-      </label>
-      <label class="flex items-start gap-3">
-        <input class="mt-1 size-5 accent-[var(--color-accent)]" type="checkbox" name="f[once]" value="1">
-        <span><span class="block text-sm font-bold">💣 {{ __("One-time only") }}</span><span class="block text-xs text-muted">{{ __("Only the first person to open it can see it.") }}</span></span>
-      </label>
-      <div class="grid gap-2 sm:grid-cols-2">
-        <label class="block">
-          <span class="label">🔐 {{ __("Password") }}</span>
-          <input class="field" name="f[secret]" maxlength="40" placeholder="{{ __("e.g. our secret word") }}" autocapitalize="off">
+  {# 開け方はこのサービスの売りなので、最初から見せる。チップを選ぶと設定欄が出る（JS なし）。 #}
+  <fieldset class="group/opts mt-6">
+    <legend class="label">🎁 {{ __("How it opens (optional)") }}</legend>
+    <div class="flex flex-wrap gap-2">
+      {% for key, icon, name in [["capsule", "⏳", "Time capsule"], ["once", "💣", "One-time only"], ["secret", "🔐", "Password"]] %}
+        <label class="cursor-pointer">
+          {% if key == "once" %}
+            <input class="peer sr-only" type="checkbox" name="f[once]" value="1">
+          {% else %}
+            <input class="peer sr-only opt-{{ key }}" type="checkbox">
+          {% endif %}
+          <span class="inline-flex items-center gap-1.5 rounded-full bg-field px-3.5 py-2 text-sm font-bold transition peer-checked:bg-accent peer-checked:text-white peer-focus-visible:ring-4 peer-focus-visible:ring-accent/30">{{ icon }} {{ __(name) }}</span>
         </label>
-        <label class="block">
-          <span class="label">💭 {{ __("Hint (riddle)") }}</span>
-          <input class="field" name="f[hint]" maxlength="80" placeholder="{{ __("e.g. Where did we first meet?") }}">
-        </label>
-      </div>
+      {% endfor %}
     </div>
-  </details>
+    <p class="mt-2 hidden text-xs text-muted group-has-[[name='f[once]']:checked]/opts:block">💣 {{ __("Only the first person to open it can see it.") }}</p>
+    <label data-opt-panel class="mt-3 hidden group-has-[.opt-capsule:checked]/opts:block">
+      <span class="label">⏳ {{ __("Time capsule — can't be opened until") }}</span>
+      <input class="field" type="datetime-local" name="f[opens_at]">
+    </label>
+    <div data-opt-panel class="mt-3 hidden gap-2 group-has-[.opt-secret:checked]/opts:grid sm:grid-cols-2">
+      <label class="block">
+        <span class="label">🔐 {{ __("Password") }}</span>
+        <input class="field" name="f[secret]" maxlength="40" placeholder="{{ __("e.g. our secret word") }}" autocapitalize="off">
+      </label>
+      <label class="block">
+        <span class="label">💭 {{ __("Hint (riddle)") }}</span>
+        <input class="field" name="f[hint]" maxlength="80" placeholder="{{ __("e.g. Where did we first meet?") }}">
+      </label>
+    </div>
+  </fieldset>
 {% endif %}
