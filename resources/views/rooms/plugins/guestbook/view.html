@@ -7,7 +7,7 @@
   </div>
 
   {% if not closed and not has_entry %}
-    <form class="mt-6 grid gap-2.5 rounded-3xl border-2 border-dashed border-line p-4" method="post" action="{{ path }}/entry" autocomplete="off">
+    <form class="mt-6 grid gap-2.5 border-t border-line pt-6" method="post" action="{{ path }}/entry" autocomplete="off">
       {{ csrf_field() }}
       <input class="field" name="f[entry_name]" maxlength="20" placeholder="{{ __("Name (optional)") }}">
       <textarea class="field min-h-20 resize-y" name="f[entry_body]" required maxlength="140" placeholder="{{ __("Write one line ✍️") }}"></textarea>

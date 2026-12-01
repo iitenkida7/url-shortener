@@ -1,5 +1,5 @@
 <section class="card relative overflow-hidden px-5 py-9 text-center sm:px-8">
-  <div class="mx-auto grid size-28 place-items-center rounded-[32px] bg-linear-to-br from-lemon-soft to-accent-soft text-6xl shadow-[var(--shadow-card)]" data-box>🎵</div>
+  <div class="mx-auto grid size-28 place-items-center rounded-[32px] bg-linear-to-br from-lemon-soft to-accent-soft text-6xl" data-box>🎵</div>
   <h2 class="mt-4 text-[22px] font-black text-balance break-words">{{ data.title or __("Music box") }}</h2>
   {% if data.message %}<p class="mx-auto mt-2 max-w-[28em] font-bold whitespace-pre-wrap break-words text-ink-2">{{ data.message }}</p>{% endif %}
   <button class="btn btn-primary mt-6 h-14 px-10 text-lg" type="button" data-music="{{ data.notes }}">▶ {{ __("Play") }}</button>

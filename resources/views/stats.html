@@ -92,8 +92,8 @@
           <span class="absolute right-2 top-full -translate-y-1/2">0</span>
         </div>
         <div class="relative border-b border-line">
-          <div class="absolute inset-x-0 top-0 border-t border-dashed border-line"></div>
-          <div class="absolute inset-x-0 top-1/2 border-t border-dashed border-line"></div>
+          <div class="absolute inset-x-0 top-0 border-t border-line"></div>
+          <div class="absolute inset-x-0 top-1/2 border-t border-line"></div>
           <div class="absolute inset-0 flex items-end gap-0.5 px-0.5 sm:gap-[3px]">
             {% for bar in report.daily %}
               <div class="col{% if bar.count == 0 %} zero{% endif %}{% if loop.last %} today{% endif %}" data-tip="{{ __(":hint · :count clicks", hint=bar.hint, count=bar.count) }}">

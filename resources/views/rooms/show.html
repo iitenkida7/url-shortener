@@ -67,7 +67,7 @@
     <h3 class="mt-7 mb-3 ml-1 text-sm font-black text-ink-2">{{ __("What will you put inside?") }}</h3>
     <div class="grid gap-3">
       {% for p in catalog %}
-        <details name="plugins" class="card group overflow-hidden open:ring-4 open:ring-accent/15" {% if old("f.plugin") == p.id %}open{% endif %}>
+        <details name="plugins" class="card group overflow-hidden" {% if old("f.plugin") == p.id %}open{% endif %}>
           <summary class="flex cursor-pointer list-none items-center gap-4 px-5 py-4 [&::-webkit-details-marker]:hidden">
             <span class="sticker size-12 shrink-0 text-[26px]" style="--r: {{ [-6, 4, -3, 6, -4, 3][loop.index0 % 6] }}deg; transform: rotate(var(--r))">{{ p.icon }}</span>
             <span class="min-w-0 flex-1">
@@ -76,7 +76,7 @@
             </span>
             <span class="text-xl text-muted transition-transform group-open:rotate-45" aria-hidden="true">+</span>
           </summary>
-          <form class="border-t-2 border-dashed border-line px-5 pt-5 pb-6" method="post" action="{{ path }}" autocomplete="off">
+          <form class="border-t border-line px-5 pt-6 pb-6" method="post" action="{{ path }}" autocomplete="off">
             {{ csrf_field() }}
             <input type="hidden" name="f[plugin]" value="{{ p.id }}">
             {% include "rooms.plugins." ~ p.id ~ ".form" %}

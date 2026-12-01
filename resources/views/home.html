@@ -43,8 +43,8 @@
       <p class="mt-1 mb-4 text-sm text-muted">{{ __("Open clk.jp/your-word. If nobody has opened it yet, it's yours.") }}</p>
     <form class="mx-auto max-w-[620px]" method="get" action="/go" autocomplete="off">
       <label class="sr-only" for="code">{{ __("Room name") }}</label>
-      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-2 sm:rounded-full sm:border-2 sm:border-line sm:bg-white sm:p-2 sm:shadow-[var(--shadow-card)] sm:focus-within:border-accent sm:focus-within:ring-4 sm:focus-within:ring-accent/20">
-        <div class="flex h-16 min-w-0 flex-1 items-center rounded-full border-2 border-line bg-white pl-5 shadow-[var(--shadow-card)] focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/20 sm:h-12 sm:border-0 sm:shadow-none sm:focus-within:ring-0">
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-2 sm:rounded-full sm:border-2 sm:border-line sm:bg-white sm:p-2 sm:focus-within:border-accent sm:focus-within:ring-4 sm:focus-within:ring-accent/20">
+        <div class="flex h-16 min-w-0 flex-1 items-center rounded-full border-2 border-line bg-white pl-5 focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/20 sm:h-12 sm:border-0 sm:shadow-none sm:focus-within:ring-0">
           <span class="shrink-0 text-[18px] font-black text-[#b9a3c2]">clk.jp/</span>
           <input id="code" name="code" required maxlength="32" placeholder="{{ __("any word") }}" spellcheck="false" autocapitalize="off" autocorrect="off" enterkeyhint="go"
                  class="h-full min-w-0 flex-1 bg-transparent pr-4 text-[19px] font-black text-[#3a1d48] outline-none placeholder:font-bold placeholder:text-[#d4c2da]">
@@ -56,7 +56,7 @@
       <span class="text-muted">{{ __("Ideas:") }}</span>
       {% set ideas = ["ゆいの誕プレ", "3年B組の寄せ書き", "秘密の手紙", "どっちのリップ", "推しの生誕祭"] if locale == "ja" else ["yui-birthday", "class-of-2026", "secret-letter", "which-lip", "my-crush-quiz"] %}
       {% for idea in ideas %}
-        <button class="rounded-full border-2 border-dashed border-line bg-surface/70 px-3 py-0.5 font-bold text-ink-2 hover:border-accent hover:text-accent" type="button" data-fill="{{ idea }}">/{{ idea }}</button>
+        <button class="rounded-full bg-surface px-3 py-0.5 font-bold text-ink-2 hover:text-accent" type="button" data-fill="{{ idea }}">/{{ idea }}</button>
       {% endfor %}
     </div>
     </div>
@@ -125,7 +125,7 @@
       <p class="mx-auto mt-2 max-w-[32em] text-sm text-pretty text-ink-2">{{ __("Paste a link and hit the button. Add :plus to the end of your short link to see clicks and referrers — any time, for anyone.", plus='<code class="rounded-md bg-accent-soft px-1.5 py-px font-mono font-bold text-accent">+</code>') | safe }}</p>
     {# htmx：送信すると #generator だけを差し替える。JS が無効でも通常の POST で動く。 #}
     <div id="generator" class="mx-auto mt-6 max-w-[680px] text-left">
-      <form class="sm:flex sm:items-center sm:gap-2 sm:rounded-full sm:border-2 sm:border-line sm:bg-white sm:p-2 sm:shadow-[var(--shadow-card)]
+      <form class="sm:flex sm:items-center sm:gap-2 sm:rounded-full sm:border-2 sm:border-line sm:bg-white sm:p-2
                    sm:focus-within:border-accent sm:focus-within:ring-4 sm:focus-within:ring-accent/20"
             method="post" action="/shorten" autocomplete="off"
             hx-post="/shorten" hx-target="#generator" hx-select="#generator" hx-swap="outerHTML" hx-disabled-elt="find button">
@@ -140,7 +140,7 @@
           <input id="url" type="text" name="url" inputmode="url" value="{{ old('url') }}" placeholder="{{ __("Paste a long URL") }}"
                  required maxlength="2048" spellcheck="false" autocapitalize="off" autocorrect="off" enterkeyhint="go" 
                  {# 入力欄はダークモードでも白（入力する場所だと一目で分かるように）。iOS がズームしないよう 16px 以上。 #}
-                 class="block h-14 w-full rounded-full border-2 border-line bg-white pr-4 pl-12 text-[17px] text-[#3a1d48] shadow-[var(--shadow-card)] outline-none
+                 class="block h-14 w-full rounded-full border-2 border-line bg-white pr-4 pl-12 text-[17px] text-[#3a1d48] outline-none
                         placeholder:text-[#b9a3c2] focus:border-accent focus:ring-4 focus:ring-accent/20
                         sm:h-12 sm:border-0 sm:shadow-none sm:focus:ring-0">
           </div>
@@ -176,7 +176,7 @@
               <a class="btn btn-sm h-11 sm:h-9" href="{{ created.stats_url }}">{{ icon_chart() }}{{ __("View analytics") }}</a>
               <a class="btn btn-sm h-11 sm:h-9" href="/{{ created.code }}/qr.svg" download="{{ created.code }}-qr.svg">{{ __("QR code") }}</a>
             </div>
-            <div class="mt-3 border-t-2 border-dashed border-line pt-3 [&_[data-share-box]]:justify-start">
+            <div class="mt-4 border-t border-line pt-4 [&_[data-share-box]]:justify-start">
               {% set share_url = created.short_url %}
               {% set share_text = "" %}
               {% include "partials.share" %}
@@ -224,7 +224,7 @@
         ["What if someone posts something mean?", "Tap “Report this room”. When several people report a room it's hidden automatically, and we take down rooms that break the rules."],
         ["Which clicks are counted?", "Only clicks by people. Bots such as search engines and social previews, and rapid repeat clicks by the same person, are excluded. IP addresses are never stored — they’re turned into an irreversible hash used only to count unique visitors."],
       ] %}
-        <details class="group border-b-2 border-dashed border-line py-1" {% if loop.first %}open{% endif %}>
+        <details class="group border-b border-line py-2" {% if loop.first %}open{% endif %}>
           <summary class="flex cursor-pointer list-none justify-between gap-4 px-1 py-4 font-black [&::-webkit-details-marker]:hidden">
             {{ __(qa[0]) }}
             <span class="text-xl leading-none text-accent transition-transform group-open:rotate-45" aria-hidden="true">+</span>
