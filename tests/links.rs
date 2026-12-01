@@ -296,9 +296,24 @@ async fn pages_send_security_headers(app: Application) -> laravel::Result<()> {
     app.get("/")
         .await
         .assert_header_contains("content-security-policy", "frame-ancestors 'none'")
+        .assert_header_contains("content-security-policy", "script-src 'self' 'nonce-")
+        .assert_see("<script nonce=\"")
         .assert_header("referrer-policy", "strict-origin-when-cross-origin")
         .assert_header_present("permissions-policy")
         .assert_header("x-content-type-options", "nosniff");
+
+    // インラインスクリプトは nonce で許可する（unsafe-inline は使わない）。
+    let csp = app
+        .get("/")
+        .await
+        .header("content-security-policy")
+        .unwrap_or_default()
+        .to_owned();
+    let script_src = csp
+        .split(';')
+        .find(|d| d.trim().starts_with("script-src"))
+        .unwrap_or_default();
+    assert!(!script_src.contains("unsafe-inline"), "{script_src}");
 
     // 転送時は行き先に参照元を渡す（ハンドラの指定を優先）。
     link("hdr001", "https://example.com/").await?;
