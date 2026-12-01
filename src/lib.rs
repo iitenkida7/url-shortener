@@ -1,3 +1,4 @@
+#![recursion_limit = "512"]
 //! clk.jp — SQLite と Laravel for Rust で動く URL 短縮サービス。
 //!
 //! - `GET  /`              LP 兼 短縮 URL 生成ページ（誰でも使える）
@@ -16,6 +17,7 @@ pub mod config;
 pub mod console;
 pub mod http;
 pub mod models;
+pub mod rooms;
 pub mod routes;
 pub mod support;
 pub mod testing;

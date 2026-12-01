@@ -20,7 +20,6 @@ pub const MAX_TEXT_CHARS: usize = 280;
 pub const MAX_ENTRY_CHARS: usize = 140;
 pub const MAX_NAME_CHARS: usize = 20;
 pub const MAX_TITLE_CHARS: usize = 60;
-pub const MAX_OPTION_CHARS: usize = 30;
 pub const MAX_SECRET_CHARS: usize = 40;
 pub const MAX_HINT_CHARS: usize = 80;
 pub const MAX_ENTRIES: u64 = 300;
@@ -166,26 +165,6 @@ pub fn check_stickers(stickers: &[String]) -> Result<Option<String>, &'static st
         return Err("Up to 3 stickers.");
     }
     Ok((!picked.is_empty()).then(|| picked.join(" ")))
-}
-
-/// 投票の選択肢（2〜4 個）。
-pub fn check_options(options: &[Option<String>]) -> Result<Vec<String>, &'static str> {
-    let mut labels = Vec::new();
-    for option in options {
-        if let Some(label) = clean(option.as_deref()) {
-            if char_len(&label) > MAX_OPTION_CHARS {
-                return Err("Each choice can be up to 30 characters.");
-            }
-            if contains_url(&label) {
-                return Err("Links can't go in text. Place a URL instead.");
-            }
-            labels.push(label);
-        }
-    }
-    if labels.len() < 2 {
-        return Err("Add at least 2 choices.");
-    }
-    Ok(labels)
 }
 
 /// `datetime-local`（表示タイムゾーン）の開封日時。未来で、10 年以内。
@@ -344,7 +323,7 @@ mod tests {
     }
 
     #[laravel::test]
-    fn validates_stickers_and_options() {
+    fn validates_stickers() {
         assert_eq!(check_stickers(&[]).unwrap(), None);
         assert_eq!(
             check_stickers(&["🎀".into(), "🎀".into(), "🍓".into()])
@@ -354,12 +333,6 @@ mod tests {
         );
         assert!(check_stickers(&["💩".into()]).is_err());
         assert!(check_stickers(&["🎀".into(), "🍓".into(), "🫧".into(), "🦋".into()]).is_err());
-
-        assert!(check_options(&[Some("A".into()), None]).is_err());
-        assert_eq!(
-            check_options(&[Some(" A ".into()), Some("B".into()), Some(String::new())]).unwrap(),
-            ["A", "B"]
-        );
     }
 
     #[laravel::test]

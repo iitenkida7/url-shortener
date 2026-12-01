@@ -1,0 +1,383 @@
+//! 部屋（`clk.jp/好きな言葉`）の機能テスト。
+
+use app::models::{Link, Room};
+use laravel::Application;
+use laravel::testing::{MakesHttpRequests, TestResponse};
+
+const BROWSER: &str = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Mobile Safari/604.1";
+
+/// 部屋を開いて持ち主になり、そのセッションのレスポンスを返す。
+async fn claim(app: &Application, path: &str) -> TestResponse {
+    app.get(path).header("user-agent", BROWSER).await
+}
+
+async fn room(code: &str) -> Room {
+    let link = Link::find_by_code(code).await.unwrap().expect("link");
+    Room::for_link(&link).await.unwrap().expect("room")
+}
+
+#[laravel::test]
+async fn the_first_visitor_claims_an_empty_room(app: Application) -> laravel::Result<()> {
+    let owner = claim(&app, "/sakura").await;
+    owner.assert_ok().assert_see("You found this room first!");
+    assert!(room("sakura").await.is_empty());
+
+    // 別の人：誰かが先に見つけた
+    app.get("/sakura")
+        .header("user-agent", BROWSER)
+        .await
+        .assert_ok()
+        .assert_see("Someone found this room first");
+
+    // bot は部屋を作らない
+    app.get("/crawled")
+        .header("user-agent", "Twitterbot/1.0")
+        .await
+        .assert_ok()
+        .assert_see("This room is empty!");
+    assert!(Link::find_by_code("crawled").await?.is_none());
+
+    // 日本語の部屋
+    claim(
+        &app,
+        "/%E3%82%86%E3%81%84%E3%81%AE%E8%AA%95%E3%83%97%E3%83%AC",
+    )
+    .await
+    .assert_ok();
+    assert!(Link::find_by_code("ゆいの誕プレ").await?.is_some());
+
+    // 部屋にできない名前
+    app.get("/a.b%2Fc").await.assert_status(404);
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_the_owner_places_and_it_is_locked_forever(app: Application) -> laravel::Result<()> {
+    let owner = claim(&app, "/letter1").await;
+    app.post("/letter1")
+        .with_cookies_from(&owner)
+        .form([
+            ("f[plugin]", "letter"),
+            ("f[body]", "ずっと言えなかったこと"),
+            ("f[paper]", "mint"),
+            ("l[stickers][]", "🎀"),
+        ])
+        .await
+        .assert_redirect_to("/letter1");
+
+    let placed = room("letter1").await;
+    assert_eq!(placed.plugin, "letter");
+    assert_eq!(placed.stickers.as_deref(), Some("🎀"));
+    assert!(placed.locked_at.is_some());
+
+    app.get("/letter1")
+        .header("user-agent", BROWSER)
+        .await
+        .assert_ok()
+        .assert_see("ずっと言えなかったこと");
+
+    // 置いたら書き換えられない
+    app.post("/letter1")
+        .from("/letter1")
+        .with_cookies_from(&owner)
+        .form([("f[plugin]", "letter"), ("f[body]", "changed")])
+        .await
+        .assert_redirect_back_with_errors(&["plugin"]);
+    assert_eq!(
+        room("letter1").await.data_json()["body"],
+        "ずっと言えなかったこと"
+    );
+    Ok(())
+}
+
+#[laravel::test]
+async fn strangers_cannot_place(app: Application) {
+    claim(&app, "/mine").await;
+    app.post("/mine")
+        .from("/mine")
+        .form([("f[plugin]", "letter"), ("f[body]", "hi")])
+        .await
+        .assert_redirect_back_with_errors(&["plugin"]);
+}
+
+#[laravel::test]
+async fn links_in_text_are_rejected(app: Application) {
+    let owner = claim(&app, "/spam").await;
+    app.post("/spam")
+        .from("/spam")
+        .with_cookies_from(&owner)
+        .form([
+            ("f[plugin]", "letter"),
+            ("f[body]", "check out example.com/free"),
+        ])
+        .await
+        .assert_redirect_back_with_errors(&["plugin"]);
+}
+
+#[laravel::test]
+async fn a_url_room_redirects_unless_it_has_a_password(app: Application) -> laravel::Result<()> {
+    let owner = claim(&app, "/wishlist").await;
+    app.post("/wishlist")
+        .with_cookies_from(&owner)
+        .form([
+            ("f[plugin]", "url"),
+            ("f[url]", "https://example.com/wishlist"),
+        ])
+        .await
+        .assert_redirect_to("/wishlist");
+    app.get("/wishlist")
+        .header("user-agent", BROWSER)
+        .await
+        .assert_status(302)
+        .assert_header("location", "https://example.com/wishlist");
+
+    let owner = claim(&app, "/secret-link").await;
+    app.post("/secret-link")
+        .with_cookies_from(&owner)
+        .form([
+            ("f[plugin]", "url"),
+            ("f[url]", "https://example.com/s"),
+            ("f[secret]", "Strawberry Milk"),
+            ("f[hint]", "favorite drink"),
+        ])
+        .await;
+    let visitor = app.get("/secret-link").header("user-agent", BROWSER).await;
+    visitor
+        .assert_ok()
+        .assert_see("Say the password")
+        .assert_see("favorite drink");
+
+    app.post("/secret-link/unlock")
+        .from("/secret-link")
+        .with_cookies_from(&visitor)
+        .form([("f[answer]", "nope")])
+        .await
+        .assert_redirect_back_with_errors(&["answer"]);
+    let unlocked = app
+        .post("/secret-link/unlock")
+        .with_cookies_from(&visitor)
+        .form([("f[answer]", " strawberrymilk ")])
+        .await;
+    unlocked.assert_redirect_to("/secret-link");
+    app.get("/secret-link")
+        .header("user-agent", BROWSER)
+        .with_cookies_from(&unlocked)
+        .await
+        .assert_status(302)
+        .assert_header("location", "https://example.com/s");
+    Ok(())
+}
+
+#[laravel::test]
+async fn one_time_messages_open_for_one_person(app: Application) {
+    let owner = claim(&app, "/once").await;
+    app.post("/once")
+        .with_cookies_from(&owner)
+        .form([
+            ("f[plugin]", "letter"),
+            ("f[body]", "only you"),
+            ("f[once]", "1"),
+        ])
+        .await;
+
+    let first = app.get("/once").header("user-agent", BROWSER).await;
+    first
+        .assert_see("One-time only")
+        .assert_dont_see("only you");
+    let opened = app.post("/once/open").with_cookies_from(&first).await;
+    app.get("/once")
+        .with_cookies_from(&opened)
+        .header("user-agent", BROWSER)
+        .await
+        .assert_see("only you");
+
+    app.get("/once")
+        .header("user-agent", BROWSER)
+        .await
+        .assert_see("Someone already opened it")
+        .assert_dont_see("only you");
+    // 持ち主はいつでも見られる
+    app.get("/once")
+        .with_cookies_from(&owner)
+        .await
+        .assert_see("only you");
+}
+
+#[laravel::test]
+async fn time_capsules_stay_closed_until_the_date(app: Application) {
+    let owner = claim(&app, "/capsule").await;
+    app.post("/capsule")
+        .with_cookies_from(&owner)
+        .form([
+            ("f[plugin]", "letter"),
+            ("f[body]", "future me"),
+            ("f[opens_at]", "2030-03-01T09:00"),
+        ])
+        .await
+        .assert_redirect_to("/capsule");
+    app.get("/capsule")
+        .header("user-agent", BROWSER)
+        .await
+        .assert_see("Time capsule")
+        .assert_dont_see("future me");
+
+    // 過去の日時は置けない
+    let owner = claim(&app, "/past").await;
+    app.post("/past")
+        .from("/past")
+        .with_cookies_from(&owner)
+        .form([
+            ("f[plugin]", "letter"),
+            ("f[body]", "x"),
+            ("f[opens_at]", "2001-01-01T00:00"),
+        ])
+        .await
+        .assert_redirect_back_with_errors(&["opens_at"]);
+}
+
+#[laravel::test]
+async fn message_boards_take_one_line_per_person_until_closed(
+    app: Application,
+) -> laravel::Result<()> {
+    let owner = claim(&app, "/bday").await;
+    app.post("/bday")
+        .with_cookies_from(&owner)
+        .form([
+            ("f[plugin]", "guestbook"),
+            ("f[title]", "Happy birthday Yui"),
+        ])
+        .await;
+
+    let friend = app.get("/bday").header("user-agent", BROWSER).await;
+    app.post("/bday/entry")
+        .from("/bday")
+        .with_cookies_from(&friend)
+        .form([
+            ("f[entry_name]", "Mio"),
+            ("f[entry_body]", "おめでとう！"),
+            ("l[entry_sticker][]", "🎂"),
+        ])
+        .await
+        .assert_redirect_back_with_errors(&["entry"]); // ステッカーは一覧から
+    app.post("/bday/entry")
+        .with_cookies_from(&friend)
+        .form([
+            ("f[entry_name]", "Mio"),
+            ("f[entry_body]", "おめでとう！"),
+            ("l[entry_sticker][]", "🎀"),
+        ])
+        .await
+        .assert_redirect_to("/bday");
+    app.post("/bday/entry")
+        .from("/bday")
+        .with_cookies_from(&friend)
+        .form([("f[entry_body]", "twice")])
+        .await
+        .assert_redirect_back_with_errors(&["entry"]);
+
+    app.get("/bday")
+        .header("user-agent", BROWSER)
+        .await
+        .assert_see("おめでとう！")
+        .assert_see("Mio");
+
+    // 他人は締め切れない、持ち主は締め切れる
+    app.post("/bday/close").with_cookies_from(&friend).await;
+    assert!(room("bday").await.closed_at.is_none());
+    app.post("/bday/close").with_cookies_from(&owner).await;
+    assert!(room("bday").await.closed_at.is_some());
+    app.post("/bday/entry")
+        .from("/bday")
+        .form([("f[entry_body]", "late")])
+        .await
+        .assert_redirect_back_with_errors(&["entry"]);
+    Ok(())
+}
+
+#[laravel::test]
+async fn polls_take_one_vote_each_and_show_results_after_voting(app: Application) {
+    let owner = claim(&app, "/lip").await;
+    app.post("/lip")
+        .with_cookies_from(&owner)
+        .form([
+            ("f[plugin]", "poll"),
+            ("f[question]", "Which lip?"),
+            ("l[choices][]", "Rose"),
+            ("l[choices][]", "Coral"),
+            ("l[choices][]", ""),
+        ])
+        .await
+        .assert_redirect_to("/lip");
+
+    let voter = app.get("/lip").header("user-agent", BROWSER).await;
+    voter.assert_see("Vote to see the results.");
+    app.post("/lip/entry")
+        .with_cookies_from(&voter)
+        .form([("f[entry_value]", "1")])
+        .await
+        .assert_redirect_to("/lip");
+    app.get("/lip")
+        .with_cookies_from(&voter)
+        .await
+        .assert_see("100%")
+        .assert_dont_see("Vote to see the results.");
+    app.post("/lip/entry")
+        .from("/lip")
+        .with_cookies_from(&voter)
+        .form([("f[entry_value]", "0")])
+        .await
+        .assert_redirect_back_with_errors(&["entry"]);
+    app.post("/lip/entry")
+        .from("/lip")
+        .form([("f[entry_value]", "7")])
+        .await
+        .assert_redirect_back_with_errors(&["entry"]);
+}
+
+#[laravel::test]
+async fn voice_messages_store_text_and_voice_only(app: Application) {
+    let owner = claim(&app, "/voice").await;
+    app.post("/voice")
+        .with_cookies_from(&owner)
+        .form([
+            ("f[plugin]", "voice"),
+            ("f[voice_text]", "おはよう"),
+            ("f[voice]", "robot"),
+        ])
+        .await
+        .assert_redirect_to("/voice");
+    let data = room("voice").await.data_json();
+    assert_eq!(data["voice"], "robot");
+    app.get("/voice")
+        .header("user-agent", BROWSER)
+        .await
+        .assert_see("data-speak=\"おはよう\"");
+}
+
+#[laravel::test]
+async fn three_reports_hide_a_room(app: Application) -> laravel::Result<()> {
+    let owner = claim(&app, "/bad").await;
+    app.post("/bad")
+        .with_cookies_from(&owner)
+        .form([("f[plugin]", "letter"), ("f[body]", "mean words")])
+        .await;
+    for _ in 0..3 {
+        let visitor = app.get("/bad").header("user-agent", BROWSER).await;
+        app.post("/bad/report")
+            .with_cookies_from(&visitor)
+            .await
+            .assert_redirect_to("/bad");
+    }
+    app.get("/bad").await.assert_status(410);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_go_box_opens_a_room(app: Application) {
+    app.get("/go?code=%E3%81%99%E3%81%8D")
+        .await
+        .assert_redirect_to("/%E3%81%99%E3%81%8D");
+    app.get("/go?code=bad%20word")
+        .await
+        .assert_redirect_to("/#rooms");
+}

@@ -1,13 +1,10 @@
 use laravel::model::{BelongsTo, HasMany, model};
-use laravel::time::Timestamp;
+use laravel::time::{SignedDuration, Timestamp};
 
-use super::{Link, PollOption, RoomEntry};
+use super::{Link, RoomEntry};
 
-pub const TYPE_EMPTY: &str = "empty";
-pub const TYPE_URL: &str = "url";
-pub const TYPE_TEXT: &str = "text";
-pub const TYPE_GUESTBOOK: &str = "guestbook";
-pub const TYPE_POLL: &str = "poll";
+/// 空き部屋。
+pub const EMPTY: &str = "empty";
 
 /// 空き部屋の持ち主が何も置かないまま、この時間が過ぎたら次に開いた人のものになる。
 pub const CLAIM_HOURS: i64 = 24;
@@ -17,12 +14,11 @@ pub struct Room {
     pub id: i64,
     pub link_id: i64,
     #[default]
-    pub r#type: String,
+    pub plugin: String,
     #[serde(skip)]
     pub owner: String,
     pub claimed_at: Timestamp,
-    pub title: Option<String>,
-    pub body: Option<String>,
+    pub data: Option<String>,
     pub stickers: Option<String>,
     pub opens_at: Option<Timestamp>,
     #[default]
@@ -41,8 +37,6 @@ pub struct Room {
     pub link: BelongsTo<Link>,
     #[has_many]
     pub entries: HasMany<RoomEntry>,
-    #[has_many]
-    pub options: HasMany<PollOption>,
 }
 
 impl Room {
@@ -54,7 +48,7 @@ impl Room {
     }
 
     pub fn is_empty(&self) -> bool {
-        self.r#type == TYPE_EMPTY
+        self.plugin == EMPTY
     }
 
     /// 空き部屋で、持ち主の確保期限が切れている。
@@ -62,8 +56,15 @@ impl Room {
         self.is_empty()
             && self.claimed_at
                 < Timestamp::now()
-                    .checked_sub(laravel::time::SignedDuration::from_hours(CLAIM_HOURS))
+                    .checked_sub(SignedDuration::from_hours(CLAIM_HOURS))
                     .unwrap_or(Timestamp::UNIX_EPOCH)
+    }
+
+    pub fn data_json(&self) -> serde_json::Value {
+        self.data
+            .as_deref()
+            .and_then(|d| serde_json::from_str(d).ok())
+            .unwrap_or(serde_json::Value::Null)
     }
 
     pub fn sticker_list(&self) -> Vec<String> {

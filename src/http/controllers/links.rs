@@ -6,28 +6,40 @@ use laravel::http::{Redirect, Request, Response};
 use laravel::model::create;
 use laravel::prelude::*;
 use laravel::routing::Params;
+use laravel::session::Session;
 use laravel::view::{data, view};
 
 use crate::config::Shortener;
-use crate::http::controllers::stats;
+use crate::http::controllers::{rooms, stats};
 use crate::models::{Click, Link};
 use crate::support::lang::Locale;
 use crate::support::{abuse, analytics};
 
-/// `/{code}` を転送し、`/{code}+` は解析ページを返す。
+/// `/{code}` を転送（部屋なら部屋を表示）し、`/{code}+` は解析ページを返す。
+/// 存在しないコードは部屋として作られる（`rooms::show_new`）。
 pub async fn show(
     settings: Section<Shortener>,
+    session: Session,
     Params(code): Params<String>,
     request: Request,
 ) -> laravel::Result<Response> {
     if let Some(code) = code.strip_suffix('+') {
         let locale = Locale::from_accept_language(request.header(header::ACCEPT_LANGUAGE));
+        if let Some(link) = Link::find_by_code(code).await?.filter(Link::is_room) {
+            return rooms::stats_or_room(&settings, &session, &link, locale).await;
+        }
         return stats::show(&settings, locale, code).await;
     }
 
     let Some(mut link) = Link::find_by_code(&code).await? else {
+        if crate::support::rooms::valid_code(&code) {
+            return rooms::show_new(&settings, &session, &code, &request).await;
+        }
         return Err(laravel::abort(404));
     };
+    if link.is_room() {
+        return rooms::show(&settings, &session, link, &request).await;
+    }
     if !link.is_active {
         return Ok(gone());
     }
@@ -37,7 +49,12 @@ pub async fn show(
         laravel::report(error);
     }
 
-    let mut response = Redirect::to(link.url.clone()).into_response();
+    redirect_response(&link.url)
+}
+
+/// 転送のレスポンス（302・キャッシュなし・参照元を転送先に渡す）。
+pub fn redirect_response(url: &str) -> laravel::Result<Response> {
+    let mut response = Redirect::to(url.to_owned()).into_response();
     *response.status_mut() = StatusCode::FOUND;
     response
         .headers_mut()
@@ -48,7 +65,7 @@ pub async fn show(
     Ok(response)
 }
 
-async fn record_click(
+pub(crate) async fn record_click(
     settings: &Shortener,
     link: &mut Link,
     request: &Request,

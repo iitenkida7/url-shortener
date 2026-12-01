@@ -1,0 +1,42 @@
+{% set tints = ["bg-accent-soft", "bg-lavender-soft", "bg-mint-soft", "bg-lemon-soft"] %}
+<section class="card px-5 py-7 sm:px-7">
+  <div class="text-center">
+    <div class="text-4xl">🖊</div>
+    <h2 class="mt-2 text-[22px] leading-snug font-black text-balance break-words">{{ data.title }}</h2>
+    <p class="mt-1 text-sm text-muted">{{ __(":count messages", count=entry_count) }}{% if closed %} · 🔒 {{ __("Closed") }}{% endif %}</p>
+  </div>
+
+  {% if not closed and not has_entry %}
+    <form class="mt-6 grid gap-2.5 rounded-3xl border-2 border-dashed border-line p-4" method="post" action="{{ path }}/entry" autocomplete="off">
+      {{ csrf_field() }}
+      <input class="field" name="f[entry_name]" maxlength="20" placeholder="{{ __("Name (optional)") }}">
+      <textarea class="field min-h-20 resize-y" name="f[entry_body]" required maxlength="140" placeholder="{{ __("Write one line ✍️") }}"></textarea>
+      <div class="flex flex-wrap gap-1.5">
+        {% for s in sticker_choices[:8] %}
+          <label class="cursor-pointer"><input class="peer sr-only" type="radio" name="l[entry_sticker][]" value="{{ s }}"><span class="grid size-9 place-items-center rounded-xl border-2 border-line text-lg peer-checked:border-accent peer-checked:bg-accent-soft">{{ s }}</span></label>
+        {% endfor %}
+      </div>
+      <button class="btn btn-primary w-full" type="submit">{{ __("Add my message") }}</button>
+      {% if error("entry") %}<p class="text-sm font-bold text-bad" role="alert">{{ error("entry") }}</p>{% endif %}
+    </form>
+  {% endif %}
+
+  {% if entries %}
+    <ul class="mt-6 grid gap-3 sm:grid-cols-2">
+      {% for e in entries %}
+        <li class="relative rounded-2xl px-4 pt-4 pb-3 {{ tints[loop.index0 % 4] }}" style="transform: rotate({{ [-1.2, 0.8, -0.5, 1.1][loop.index0 % 4] }}deg)">
+          {% if e.sticker %}<span class="absolute -top-3 -right-2 text-2xl">{{ e.sticker }}</span>{% endif %}
+          <p class="font-bold whitespace-pre-wrap break-words">{{ e.body }}</p>
+          <p class="mt-2 text-right text-xs text-ink-2">— {{ e.name or __("anonymous") }}{% if e.mine %} ({{ __("you") }}){% endif %}</p>
+        </li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+
+  {% if is_owner and not closed %}
+    <form class="mt-6 text-center" method="post" action="{{ path }}/close">
+      {{ csrf_field() }}
+      <button class="btn btn-sm" type="submit">🔒 {{ __("Close the board") }}</button>
+    </form>
+  {% endif %}
+</section>

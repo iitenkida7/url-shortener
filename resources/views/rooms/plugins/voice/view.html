@@ -1,0 +1,38 @@
+<section class="card overflow-hidden px-6 pt-9 pb-8 text-center">
+  <button class="group mx-auto grid size-28 place-items-center rounded-full bg-linear-to-br from-accent to-lavender text-5xl text-white shadow-[var(--shadow-puffy)] transition active:scale-95"
+          type="button" data-speak="{{ data.text }}" data-pitch="{{ data.pitch }}" data-rate="{{ data.rate }}" aria-label="{{ __("Play") }}">
+    <span data-icon>▶</span>
+  </button>
+  <div class="mt-5 flex h-8 items-end justify-center gap-1" aria-hidden="true" data-bars>
+    {% for h in [30, 60, 45, 80, 55, 90, 40, 70, 50, 85, 35, 65] %}
+      <i class="block w-1.5 rounded-full bg-accent-2 transition-all duration-150" style="height: {{ h }}%"></i>
+    {% endfor %}
+  </div>
+  <p class="mt-4 text-sm font-bold text-muted">🎙 {{ __("A voice message is waiting. Tap to play.") }}</p>
+  <details class="mt-4 text-sm">
+    <summary class="cursor-pointer text-muted">{{ __("Show the words") }}</summary>
+    <p class="mt-2 whitespace-pre-wrap break-words font-bold">{{ data.text }}</p>
+  </details>
+</section>
+<script nonce="{{ csp_nonce() }}">
+  (() => {
+    const button = document.querySelector('[data-speak]');
+    const bars = [...document.querySelectorAll('[data-bars] i')];
+    let timer;
+    const dance = (on) => {
+      clearInterval(timer);
+      if (on) timer = setInterval(() => bars.forEach((b) => { b.style.height = (20 + Math.random() * 80) + '%'; }), 140);
+    };
+    button.addEventListener('click', () => {
+      if (!('speechSynthesis' in window)) { alert({{ __("Your browser can't read this out loud.") | tojson }}); return; }
+      speechSynthesis.cancel();
+      const text = button.dataset.speak;
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = /[぀-ヿ一-鿿]/.test(text) ? 'ja-JP' : 'en-US';
+      u.pitch = parseFloat(button.dataset.pitch); u.rate = parseFloat(button.dataset.rate);
+      u.onstart = () => { button.querySelector('[data-icon]').textContent = '♪'; dance(true); };
+      u.onend = u.onerror = () => { button.querySelector('[data-icon]').textContent = '▶'; dance(false); };
+      speechSynthesis.speak(u);
+    });
+  })();
+</script>

@@ -3,7 +3,7 @@ use laravel::time::Timestamp;
 
 use super::Room;
 
-/// 寄せ書きの 1 行。1 人（訪問者トークン）1 行まで。
+/// 訪問者が部屋に残したもの（寄せ書きの 1 行、投票、回答など）。意味はプラグインが決める。
 #[model]
 pub struct RoomEntry {
     pub id: i64,
@@ -11,7 +11,8 @@ pub struct RoomEntry {
     #[serde(skip)]
     pub author: String,
     pub name: Option<String>,
-    pub body: String,
+    pub body: Option<String>,
+    pub value: Option<i64>,
     pub sticker: Option<String>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,

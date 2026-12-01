@@ -1,0 +1,578 @@
+//! 部屋（`clk.jp/好きな言葉`）。保存・権限・開け方・上限・通報はここで共通に扱い、
+//! 中身の検証はプラグイン（`crate::rooms`）に任せる。
+
+use laravel::axum::http::{StatusCode, header};
+use laravel::config::Section;
+use laravel::http::{Redirect, Request, Response};
+use laravel::model::{create, update};
+use laravel::prelude::*;
+use laravel::routing::Params;
+use laravel::session::Session;
+use laravel::time::Timestamp;
+use laravel::validation::invalid;
+use laravel::view::{data, view};
+use std::collections::HashMap;
+
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
+
+use crate::config::Shortener;
+use crate::http::controllers::links::{gone, record_click};
+use crate::http::resources::LinkResource;
+use crate::models::{EMPTY, KIND_ROOM, Link, Report, Room, RoomEntry};
+use crate::rooms::{self, Ctx, Input, PluginInfo};
+use crate::support::lang::{Locale, translate};
+use crate::support::rooms::{
+    self as rules, Gate, MAX_ENTRIES, REPORTS_TO_HIDE, STICKERS, check_opens_at, check_stickers,
+    check_text, secret_hash,
+};
+use crate::support::{abuse, analytics};
+
+/// フォーム入力。フィールドはプラグインごとに違うので、値は `f[名前]`、配列は `l[名前][]` で送る。
+#[derive(Deserialize, laravel::validation::Validate)]
+#[validate(anyone)]
+pub struct FormInput {
+    // 空欄はフレームワークが null にするので Option で受ける。
+    #[serde(default)]
+    pub f: HashMap<String, Option<String>>,
+    #[serde(default)]
+    pub l: HashMap<String, Vec<Option<String>>>,
+}
+
+impl FormInput {
+    fn into_input(self) -> Input {
+        let mut map = Map::new();
+        for (key, value) in self.f {
+            if let Some(value) = value {
+                map.insert(key, Value::String(value));
+            }
+        }
+        for (key, values) in self.l {
+            map.insert(
+                key,
+                Value::Array(values.into_iter().flatten().map(Value::String).collect()),
+            );
+        }
+        Input(map)
+    }
+}
+
+fn locale_of(request: &Request) -> Locale {
+    Locale::from_accept_language(request.header(header::ACCEPT_LANGUAGE))
+}
+
+/// パスに使える文字（RFC 3986 の unreserved）以外をエンコードする。
+const PATH_SEGMENT: &percent_encoding::AsciiSet = &percent_encoding::NON_ALPHANUMERIC
+    .remove(b'-')
+    .remove(b'_')
+    .remove(b'.')
+    .remove(b'~');
+
+/// `/{code}` の Location 用（日本語などをパーセントエンコード）。
+pub fn path_of(code: &str) -> String {
+    format!(
+        "/{}",
+        percent_encoding::utf8_percent_encode(code, PATH_SEGMENT)
+    )
+}
+
+/// 部屋のリンクを探す。
+async fn room_link(code: &str) -> laravel::Result<Option<(Link, Room)>> {
+    let Some(link) = Link::find_by_code(code).await?.filter(Link::is_room) else {
+        return Ok(None);
+    };
+    Ok(Room::for_link(&link).await?.map(|room| (link, room)))
+}
+
+// ---------------------------------------------------------------------------
+// 表示
+// ---------------------------------------------------------------------------
+
+#[derive(Serialize)]
+struct EntryView {
+    name: Option<String>,
+    body: Option<String>,
+    value: Option<i64>,
+    sticker: Option<String>,
+    mine: bool,
+    created_at: Timestamp,
+}
+
+/// 存在しないコード：bot 以外の最初のアクセスで部屋を作り、その人を持ち主にする。
+pub async fn show_new(
+    settings: &Shortener,
+    session: &Session,
+    code: &str,
+    request: &Request,
+) -> laravel::Result<Response> {
+    let visitor = rules::visitor(session);
+    let user_agent = request.header(header::USER_AGENT).unwrap_or_default();
+    let ip_hash = abuse::fingerprint(&request.ip().to_string());
+
+    if !analytics::classify(user_agent).is_bot && rules::claim_allowed(&ip_hash).await? {
+        let created = create!(Link {
+            code: code,
+            url: "",
+            host: "",
+            creator: ip_hash.clone(),
+            kind: KIND_ROOM,
+        })
+        .await;
+        let link = match created {
+            Ok(link) => Some(link),
+            // 同時に開かれた：先に作られた方を使う。
+            Err(_) => Link::find_by_code(code).await?,
+        };
+        if let Some(link) = link {
+            if Room::for_link(&link).await?.is_none() {
+                create!(Room {
+                    link: &link,
+                    plugin: EMPTY,
+                    owner: visitor.clone(),
+                    claimed_at: Timestamp::now()
+                })
+                .await?;
+            }
+            return show(settings, session, link, request).await;
+        }
+    }
+
+    // bot・上限超え：作らずに「空いてる」とだけ見せる（ブラウザで開けば作れる）。
+    let code = code.to_owned();
+    let short_url = Shortener::short_url(&code);
+    let path = path_of(&code);
+    let state = "unclaimed";
+    render(
+        view("rooms.show", data! { code, short_url, path, state }),
+        StatusCode::OK,
+    )
+}
+
+pub async fn show(
+    settings: &Shortener,
+    session: &Session,
+    mut link: Link,
+    request: &Request,
+) -> laravel::Result<Response> {
+    if !link.is_active {
+        return Ok(gone());
+    }
+    let Some(mut room) = Room::for_link(&link).await? else {
+        return Err(laravel::abort(404));
+    };
+    let visitor = rules::visitor(session);
+    let user_agent = request.header(header::USER_AGENT).unwrap_or_default();
+
+    // 空き部屋の確保期限切れ：次に開いた人のものになる。
+    if room.claim_expired() && room.owner != visitor && !analytics::classify(user_agent).is_bot {
+        let now = Timestamp::now();
+        let id = room.id;
+        update!(room {
+            owner: visitor.clone(),
+            claimed_at: now
+        })
+        .await?;
+        room = Room::find(id).await?.ok_or_else(|| laravel::abort(404))?;
+    }
+
+    if let Err(error) = record_click(settings, &mut link, request).await {
+        laravel::report(error);
+    }
+
+    let code = link.code.clone();
+    let is_owner = rules::is_owner(&room, &visitor);
+    let plugin = rooms::find(&room.plugin);
+
+    // 開け方の付いていない URL はそのまま転送（SNS の OGP も転送先のものになる）。
+    // 持ち主は自分の部屋の中身をいつでも見られる（一度きりも消費しない）。
+    let gate = plugin
+        .filter(|p| p.gated() && !is_owner)
+        .and_then(|_| rules::gate(&room, &visitor, session, &code));
+    if room.plugin == "url" && gate.is_none() {
+        return super::links::redirect_response(&link.url);
+    }
+
+    let state = if room.is_empty() {
+        if is_owner { "place" } else { "taken" }
+    } else {
+        "placed"
+    };
+
+    let entries: Vec<RoomEntry> = match plugin {
+        Some(p) if p.accepts_entries() && gate.is_none() => {
+            RoomEntry::query()
+                .filter(RoomEntry::room_id.eq(room.id))
+                .latest(RoomEntry::id)
+                .limit(500)
+                .get()
+                .await?
+        }
+        _ => Vec::new(),
+    };
+    let my_entry = entries
+        .iter()
+        .find(|e| e.author == visitor)
+        .map(|e| e.value);
+    let has_entry = entries.iter().any(|e| e.author == visitor);
+    let show_entries = plugin.is_some_and(|p| p.entries_public()) || is_owner;
+    let mut counts: Vec<i64> = Vec::new();
+    for entry in &entries {
+        if let Some(v) = entry.value.filter(|v| (0..64).contains(v)) {
+            let v = v as usize;
+            if counts.len() <= v {
+                counts.resize(v + 1, 0);
+            }
+            counts[v] += 1;
+        }
+    }
+    let entry_count = entries.len();
+    let entries: Vec<EntryView> = if show_entries {
+        entries
+            .into_iter()
+            .map(|e| EntryView {
+                mine: e.author == visitor,
+                name: e.name,
+                body: e.body,
+                value: e.value,
+                sticker: e.sticker,
+                created_at: e.created_at,
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
+
+    let data = room.data_json();
+    let stickers = room.sticker_list();
+    let plugin = plugin.map(PluginInfo::from);
+    let catalog = rooms::catalog();
+    let sticker_choices = STICKERS;
+    let footprints = link.clicks;
+    let short_url = Shortener::short_url(&code);
+    let path = path_of(&code);
+    let closed = room.closed_at.is_some();
+    let opens_at = room.opens_at;
+    let hint = room.hint.clone();
+    let has_secret = room.secret.is_some();
+    let once = room.once;
+    let locked_at = room.locked_at;
+    let claimed_until = room
+        .claimed_at
+        .checked_add(laravel::time::SignedDuration::from_hours(
+            crate::models::CLAIM_HOURS,
+        ))
+        .ok();
+    let destination = (room.plugin == "url").then(|| link.url.clone());
+    let link = LinkResource::from(link);
+    let tz = settings.timezone.clone();
+
+    render(
+        view(
+            "rooms.show",
+            data! {
+                code, short_url, path, state, is_owner, gate, data, stickers, entries, entry_count, my_entry,
+                has_entry, counts, closed, opens_at, hint, has_secret, once, locked_at, claimed_until,
+                footprints, destination, tz, catalog, sticker_choices, link, plugin,
+            },
+        ),
+        StatusCode::OK,
+    )
+}
+
+fn render(view: laravel::view::View, status: StatusCode) -> laravel::Result<Response> {
+    let mut response = view.into_response();
+    *response.status_mut() = status;
+    response
+        .headers_mut()
+        .insert(header::CACHE_CONTROL, "private, no-store".parse()?);
+    response
+        .headers_mut()
+        .insert("x-robots-tag", "noindex".parse()?);
+    Ok(response)
+}
+
+/// トップの「clk.jp/[____]」から部屋へ。
+#[derive(Deserialize)]
+pub struct GoQuery {
+    #[serde(default)]
+    code: String,
+}
+
+pub async fn go(
+    laravel::axum::extract::Query(query): laravel::axum::extract::Query<GoQuery>,
+) -> Redirect {
+    let code = query.code.trim().trim_start_matches('/').to_owned();
+    if code.is_empty() || !rules::valid_code(&code) {
+        return Redirect::to("/#rooms");
+    }
+    Redirect::to(path_of(&code))
+}
+
+// ---------------------------------------------------------------------------
+// 操作
+// ---------------------------------------------------------------------------
+
+fn back(code: &str) -> Redirect {
+    Redirect::to(path_of(code))
+}
+
+/// 置く（持ち主だけ、空き部屋のときだけ）。置いたら書き換えられない。
+pub async fn place(
+    settings: Section<Shortener>,
+    session: Session,
+    Params(code): Params<String>,
+    request: Request,
+) -> laravel::Result<Redirect> {
+    let locale = locale_of(&request);
+    let ip_hash = abuse::fingerprint(&request.ip().to_string());
+    let form: FormInput = request.validate().await?;
+    let input = form.into_input();
+    let t = |key: &str| translate(locale, key);
+
+    let Some((mut link, mut room)) = room_link(&code).await? else {
+        return Err(laravel::abort(404));
+    };
+    let visitor = rules::visitor(&session);
+    if !room.is_empty() {
+        invalid!(plugin => t("Something is already in this room. It can't be changed."));
+    }
+    if !rules::is_owner(&room, &visitor) {
+        invalid!(plugin => t("Only the person who found this room first can place something."));
+    }
+    let Some(plugin) = input.text("plugin").and_then(|id| rooms::find(&id)) else {
+        invalid!(plugin => t("Choose what to place."));
+    };
+
+    let ctx = Ctx {
+        settings: &settings,
+        locale,
+    };
+    let placed = match plugin.place(&input, &ctx) {
+        Ok(placed) => placed,
+        Err(message) => invalid!(plugin => t(message)),
+    };
+    let stickers = match check_stickers(&input.list("stickers")) {
+        Ok(s) => s,
+        Err(message) => invalid!(plugin => t(message)),
+    };
+
+    // 開け方（プラグインが対応しているときだけ）。
+    let (mut opens_at, mut once, mut secret, mut hint) = (None, false, None, None);
+    if plugin.gated() {
+        opens_at = match check_opens_at(input.text("opens_at").as_deref(), &settings) {
+            Ok(at) => at,
+            Err(message) => invalid!(opens_at => t(message)),
+        };
+        once = input.flag("once");
+        if let Some(answer) = input.text("secret") {
+            if answer.chars().count() > rules::MAX_SECRET_CHARS {
+                invalid!(secret => t("That's too long."));
+            }
+            secret = Some(secret_hash(&answer));
+            hint = match check_text(input.text("hint").as_deref(), rules::MAX_HINT_CHARS, false) {
+                Ok(h) => h,
+                Err(message) => invalid!(secret => t(message)),
+            };
+        }
+    }
+
+    if let Some((url, host)) = &placed.redirect {
+        if let Some(message) = abuse::creation_limit(&settings, &ip_hash).await? {
+            invalid!(plugin => t(message));
+        }
+        let (url, host) = (url.clone(), host.clone());
+        update!(link {
+            url: url,
+            host: host
+        })
+        .await?;
+    }
+
+    let now = Timestamp::now();
+    let data = placed.data.to_string();
+    update!(room {
+        plugin: plugin.id(),
+        data: Some(data),
+        stickers: stickers,
+        opens_at: opens_at,
+        once: once,
+        secret: secret,
+        hint: hint,
+        locked_at: Some(now),
+    })
+    .await?;
+
+    session.flash("placed", true);
+    Ok(back(&code))
+}
+
+/// 訪問者の書き込み（寄せ書き・投票など）。
+pub async fn entry(
+    session: Session,
+    Params(code): Params<String>,
+    request: Request,
+) -> laravel::Result<Redirect> {
+    let locale = locale_of(&request);
+    let ip_hash = abuse::fingerprint(&request.ip().to_string());
+    let form: FormInput = request.validate().await?;
+    let input = form.into_input();
+    let t = |key: &str| translate(locale, key);
+
+    let Some((link, room)) = room_link(&code).await? else {
+        return Err(laravel::abort(404));
+    };
+    if !link.is_active {
+        return Err(laravel::abort(410));
+    }
+    let Some(plugin) = rooms::find(&room.plugin).filter(|p| p.accepts_entries()) else {
+        return Err(laravel::abort(404));
+    };
+    let visitor = rules::visitor(&session);
+    if plugin.gated() && rules::gate(&room, &visitor, &session, &code).is_some() {
+        return Ok(back(&code));
+    }
+    if room.closed_at.is_some() {
+        invalid!(entry => t("This room is closed."));
+    }
+    if !rules::action_allowed("entry", &ip_hash, 120).await? {
+        invalid!(entry => t("Too many posts. Please wait a bit."));
+    }
+    let existing = RoomEntry::query().filter(RoomEntry::room_id.eq(room.id));
+    if plugin.one_entry_per_visitor()
+        && existing
+            .clone()
+            .filter(RoomEntry::author.eq(visitor.clone()))
+            .count()
+            .await?
+            > 0
+    {
+        invalid!(entry => t("You've already done this here."));
+    }
+    if existing.count().await? >= plugin.max_entries().min(MAX_ENTRIES) {
+        invalid!(entry => t("This room is full."));
+    }
+
+    let new = match plugin.entry(&room.data_json(), &input) {
+        Ok(new) => new,
+        Err(message) => invalid!(entry => t(message)),
+    };
+    create!(RoomEntry {
+        room: &room,
+        author: visitor,
+        name: new.name,
+        body: new.body,
+        value: new.value,
+        sticker: new.sticker,
+    })
+    .await?;
+    Ok(back(&code))
+}
+
+/// 一度きり：最初に開封した 1 人だけが読める。
+pub async fn open(session: Session, Params(code): Params<String>) -> laravel::Result<Redirect> {
+    let Some((_, room)) = room_link(&code).await? else {
+        return Err(laravel::abort(404));
+    };
+    let visitor = rules::visitor(&session);
+    if room.once
+        && room.opener.is_none()
+        && matches!(
+            rules::gate(&room, &visitor, &session, &code),
+            Some(Gate::Unopened)
+        )
+    {
+        // 同時に押されても開けられるのは 1 人（opener が空のときだけ書く）。
+        let now = Timestamp::now();
+        update!(Room::query().filter(Room::id.eq(room.id) & Room::opener.is_null()) {
+            opener: Some(visitor),
+            opened_at: Some(now),
+        })
+        .await?;
+    }
+    Ok(back(&code))
+}
+
+/// 合言葉。
+pub async fn unlock(
+    session: Session,
+    Params(code): Params<String>,
+    request: Request,
+) -> laravel::Result<Redirect> {
+    let locale = locale_of(&request);
+    let ip_hash = abuse::fingerprint(&request.ip().to_string());
+    let form: FormInput = request.validate().await?;
+    let input = form.into_input();
+    let Some((_, room)) = room_link(&code).await? else {
+        return Err(laravel::abort(404));
+    };
+    if !rules::action_allowed("unlock", &format!("{ip_hash}:{}", room.id), 20).await? {
+        invalid!(answer => translate(locale, "Too many tries. Please wait a bit."));
+    }
+    let answer = input.text("answer").unwrap_or_default();
+    if room.secret.as_deref() == Some(secret_hash(&answer).as_str()) {
+        rules::remember_unlocked(&session, &code);
+        Ok(back(&code))
+    } else {
+        invalid!(answer => translate(locale, "That's not it. Try again!"));
+    }
+}
+
+/// 持ち主が書き込みを締め切る。
+pub async fn close(session: Session, Params(code): Params<String>) -> laravel::Result<Redirect> {
+    let Some((_, mut room)) = room_link(&code).await? else {
+        return Err(laravel::abort(404));
+    };
+    let closable = rooms::find(&room.plugin).is_some_and(|p| p.closable());
+    if closable && rules::is_owner(&room, &rules::visitor(&session)) && room.closed_at.is_none() {
+        let now = Timestamp::now();
+        update!(room {
+            closed_at: Some(now)
+        })
+        .await?;
+    }
+    Ok(back(&code))
+}
+
+/// 通報。3 人から通報されたら自動で非公開にする（運営が `links:unblock` で戻せる）。
+pub async fn report(session: Session, Params(code): Params<String>) -> laravel::Result<Redirect> {
+    let Some((mut link, _)) = room_link(&code).await? else {
+        return Err(laravel::abort(404));
+    };
+    let reporter = rules::visitor(&session);
+    let already = Report::query()
+        .filter(Report::link_id.eq(link.id) & Report::reporter.eq(reporter.clone()))
+        .count()
+        .await?;
+    if already == 0 {
+        create!(Report {
+            link_id: link.id,
+            reporter: reporter
+        })
+        .await?;
+        let reports = Report::query()
+            .filter(Report::link_id.eq(link.id))
+            .count()
+            .await?;
+        if reports >= REPORTS_TO_HIDE {
+            update!(link { is_active: false }).await?;
+        }
+    }
+    session.flash("reported", true);
+    Ok(back(&code))
+}
+
+/// `/{code}+`：持ち主には解析、それ以外は部屋へ。
+pub async fn stats_or_room(
+    settings: &Shortener,
+    session: &Session,
+    link: &Link,
+    locale: Locale,
+) -> laravel::Result<Response> {
+    let Some(room) = Room::for_link(link).await? else {
+        return Err(laravel::abort(404));
+    };
+    if room.plugin == "url" || rules::is_owner(&room, &rules::visitor(session)) {
+        return super::stats::show(settings, locale, &link.code).await;
+    }
+    Ok(back(&link.code).into_response())
+}

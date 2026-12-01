@@ -269,8 +269,14 @@ async fn anyone_can_see_the_analytics(app: Application) -> laravel::Result<()> {
 
 #[laravel::test]
 async fn unknown_and_blocked_links(app: Application) -> laravel::Result<()> {
-    app.get("/nothing").await.assert_status(404);
+    // 存在しないコードは空き部屋になる（bot や UA なしでは作らない）。
+    app.get("/nothing")
+        .await
+        .assert_ok()
+        .assert_see("This room is empty!");
     app.get("/nothing+").await.assert_status(404);
+    // 部屋にできない名前は 404。
+    app.get("/has%20space").await.assert_status(404);
 
     let mut blocked = link("block1", "https://example.com/").await?;
     laravel::model::update!(blocked { is_active: false }).await?;

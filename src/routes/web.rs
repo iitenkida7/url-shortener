@@ -2,7 +2,7 @@ use laravel::http::middleware::Throttle;
 use laravel::routing::Router;
 
 use crate::config::Shortener;
-use crate::http::controllers::{home, links};
+use crate::http::controllers::{home, links, rooms};
 
 pub fn routes(route: &mut Router, settings: &Shortener) {
     let per_minute = settings.requests_per_minute.max(1);
@@ -17,6 +17,14 @@ pub fn routes(route: &mut Router, settings: &Shortener) {
                 Throttle::per_minute(settings.create_per_minute.max(1) * 4).bucket("shorten"),
             );
             route.get("/robots.txt", links::robots);
+            route.get("/go", rooms::go);
+            // 部屋への操作（置く・書き込む・開封・合言葉・締め切り・通報）。
+            route.post("/{code}", rooms::place);
+            route.post("/{code}/entry", rooms::entry);
+            route.post("/{code}/open", rooms::open);
+            route.post("/{code}/unlock", rooms::unlock);
+            route.post("/{code}/close", rooms::close);
+            route.post("/{code}/report", rooms::report);
             route.get("/{code}/qr.svg", links::qr);
         });
 
