@@ -5,9 +5,11 @@ use crate::config::Shortener;
 use crate::http::controllers::{home, links};
 
 pub fn routes(route: &mut Router, settings: &Shortener) {
-    // IP 単位の全体上限（DoS・クリック水増し対策）。超えると 429。
+    let per_minute = settings.requests_per_minute.max(1);
+
+    // ページは IP 単位の上限（DoS 対策）。超えると 429。
     route
-        .middleware(Throttle::per_minute(settings.requests_per_minute.max(1)))
+        .middleware(Throttle::per_minute(per_minute))
         .group(|route| {
             route.get("/", home::show);
             // 作成の上限は画面上で丁寧に伝える（abuse::creation_limit）。これは bot 向けの最後の砦。
@@ -16,6 +18,12 @@ pub fn routes(route: &mut Router, settings: &Shortener) {
             );
             route.get("/robots.txt", links::robots);
             route.get("/{code}/qr.svg", links::qr);
-            route.get("/{code}", links::show);
         });
+
+    // 転送（と `/{code}+` の解析）は別枠で緩める。SNS のプレビュー取得 bot は少数の IP から
+    // 大量に来るため、ページと同じ上限だと転送先の OGP カードが出なくなる。
+    // クリックの水増しは訪問者ごとの連打除外（abuse::should_count_click）で防いでいる。
+    route
+        .get("/{code}", links::show)
+        .middleware(Throttle::per_minute(per_minute.saturating_mul(10)).bucket("redirect"));
 }

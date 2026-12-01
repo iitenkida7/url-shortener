@@ -260,3 +260,52 @@ async fn pages_send_security_headers(app: Application) -> laravel::Result<()> {
         .assert_header("referrer-policy", "unsafe-url");
     Ok(())
 }
+
+#[laravel::test]
+async fn social_preview_bots_follow_the_redirect_to_the_destination_ogp(
+    app: Application,
+) -> laravel::Result<()> {
+    link("social", "https://example.com/article").await?;
+
+    // robots.txt で止めると X などはカード（転送先の OGP）を出さない。
+    app.get("/robots.txt")
+        .await
+        .assert_ok()
+        .assert_see("Allow: /")
+        .assert_dont_see("Disallow");
+
+    for bot in [
+        "Twitterbot/1.0",
+        "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)",
+        "Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)",
+        "Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)",
+    ] {
+        app.get("/social")
+            .header("user-agent", bot)
+            .await
+            .assert_status(302)
+            .assert_header("location", "https://example.com/article");
+    }
+
+    // 同じ IP から大量に来ても、ページ用の上限（240/分）では止めない。
+    for i in 0..300 {
+        let response = app
+            .get("/social")
+            .with_ip([203, 0, 113, 50])
+            .header("user-agent", "Twitterbot/1.0")
+            .await;
+        assert_eq!(
+            response.status().as_u16(),
+            302,
+            "request #{i}: limit {:?}",
+            response.headers().get("x-ratelimit-limit")
+        );
+    }
+
+    assert_eq!(
+        Link::find_by_code("social").await?.unwrap().clicks,
+        0,
+        "bots are not counted"
+    );
+    Ok(())
+}

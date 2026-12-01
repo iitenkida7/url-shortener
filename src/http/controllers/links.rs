@@ -116,10 +116,12 @@ pub async fn qr(Params(code): Params<String>) -> laravel::Result<Response> {
         .into_response())
 }
 
+/// 短縮 URL はクロールを許可する。SNS のプレビュー取得 bot（X など）は robots.txt を守るので、
+/// ここで止めると転送先の OGP カードが出なくなる。解析ページは `noindex` で検索結果から外す。
 pub async fn robots() -> Response {
     (
         [(header::CONTENT_TYPE, "text/plain; charset=utf-8")],
-        "User-agent: *\nAllow: /$\nDisallow: /\n",
+        "User-agent: *\nAllow: /\n",
     )
         .into_response()
 }
