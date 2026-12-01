@@ -41,9 +41,15 @@ jobs:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
           APP: clk-jp
           REGION: nrt
-          FLY_ORG: ${{ vars.FLY_ORG || 'iitenkida7-742' }}
+          FLY_ORG: ${{ vars.FLY_ORG }}
         run: |
           set -euo pipefail
+          if [ -z "${FLY_ORG:-}" ]; then
+            # トークンが属する組織を自動判定（JSON 形式の違いに両対応）
+            flyctl orgs list || true
+            FLY_ORG=$(flyctl orgs list --json | jq -r 'if type=="object" then (keys[0]) else (.[0].slug // .[0].Slug) end' || true)
+            [ -n "$FLY_ORG" ] && [ "$FLY_ORG" != "null" ] || FLY_ORG=personal
+          fi
           if flyctl status --app "$APP" >/dev/null 2>&1; then
             echo "app $APP: exists"
           else
