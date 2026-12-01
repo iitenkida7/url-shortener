@@ -6,7 +6,7 @@
     <div class="font-mono text-[56px] leading-none font-black tracking-[-.04em] text-accent">{% block code %}{% endblock %}</div>
     <h1 class="mt-3.5 mb-2 text-[22px] font-bold tracking-tight text-balance">{% block heading %}{% endblock %}</h1>
     <p class="mb-[22px] text-ink-2">{% block body %}{% endblock %}</p>
-    <a class="btn btn-primary" href="/">{% block action %}トップへ戻る{% endblock %}</a>
+    <a class="btn btn-primary" href="/">{% block action %}{{ __("Back to home") }}{% endblock %}</a>
   </div>
 </div>
 {% endblock %}

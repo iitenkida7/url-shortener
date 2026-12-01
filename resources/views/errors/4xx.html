@@ -1,5 +1,5 @@
 {% extends "errors.layout" %}
-{% block title %}リクエストを処理できませんでした — {{ host }}{% endblock %}
+{% block title %}{{ __("Something went wrong — :host", host=host) }}{% endblock %}
 {% block code %}{{ status }}{% endblock %}
-{% block heading %}リクエストを処理できませんでした{% endblock %}
-{% block body %}URLやページの状態を確認して、もう一度お試しください。{% endblock %}
+{% block heading %}{{ __("We couldn’t process the request") }}{% endblock %}
+{% block body %}{{ __("Please check the URL or the page and try again.") }}{% endblock %}

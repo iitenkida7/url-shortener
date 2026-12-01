@@ -8,6 +8,7 @@ use laravel::time::{SignedDuration, Timestamp};
 use serde::Serialize;
 
 use crate::config::Shortener;
+use crate::support::lang::{self, Locale};
 
 pub struct Visit {
     pub browser: &'static str,
@@ -56,15 +57,15 @@ pub fn classify(user_agent: &str) -> Visit {
         || ua.contains("Tablet")
         || (ua.contains("Android") && !ua.contains("Mobile"))
     {
-        "タブレット"
+        "tablet"
     } else if ua.contains("Mobi")
         || ua.contains("iPhone")
         || ua.contains("iPod")
         || ua.contains("Android")
     {
-        "スマホ"
+        "mobile"
     } else {
-        "PC"
+        "desktop"
     };
 
     let os = if ua.contains("iPhone") || ua.contains("iPad") || ua.contains("iPod") {
@@ -80,7 +81,7 @@ pub fn classify(user_agent: &str) -> Visit {
     } else if ua.contains("Linux") {
         "Linux"
     } else {
-        "その他"
+        "Other"
     };
 
     let browser = if ua.contains(" Line/") || ua.contains("Line/") {
@@ -102,7 +103,7 @@ pub fn classify(user_agent: &str) -> Visit {
     } else if ua.contains("Safari/") {
         "Safari"
     } else {
-        "その他"
+        "Other"
     };
 
     Visit {
@@ -191,25 +192,45 @@ pub struct Report {
 pub const DAYS: i64 = 30;
 
 const LANGUAGE_NAMES: &[(&str, &str)] = &[
-    ("ja", "日本語"),
-    ("en", "英語"),
-    ("zh", "中国語"),
-    ("ko", "韓国語"),
-    ("es", "スペイン語"),
-    ("fr", "フランス語"),
-    ("de", "ドイツ語"),
-    ("pt", "ポルトガル語"),
-    ("it", "イタリア語"),
-    ("ru", "ロシア語"),
-    ("th", "タイ語"),
-    ("vi", "ベトナム語"),
-    ("id", "インドネシア語"),
+    ("ja", "Japanese"),
+    ("en", "English"),
+    ("zh", "Chinese"),
+    ("ko", "Korean"),
+    ("es", "Spanish"),
+    ("fr", "French"),
+    ("de", "German"),
+    ("pt", "Portuguese"),
+    ("it", "Italian"),
+    ("ru", "Russian"),
+    ("th", "Thai"),
+    ("vi", "Vietnamese"),
+    ("id", "Indonesian"),
 ];
 
+/// 保存しているキー（`mobile` など）を表示名にして訳す。
+fn label(locale: Locale, column: &str, raw: &str) -> String {
+    let name = match (column, raw) {
+        (_, "") => match column {
+            "referrer" => "Direct / app",
+            "country" | "language" => "Unknown",
+            _ => "Other",
+        },
+        ("device", "mobile") => "Mobile",
+        ("device", "desktop") => "Desktop",
+        ("device", "tablet") => "Tablet",
+        ("language", code) => LANGUAGE_NAMES
+            .iter()
+            .find(|(c, _)| *c == code)
+            .map_or(code, |(_, n)| *n),
+        (_, other) => other,
+    };
+    lang::translate(locale, name)
+}
+
 async fn grouped(
+    locale: Locale,
     link_id: i64,
     column: &str,
-    empty_label: &str,
     limit: i64,
 ) -> laravel::Result<Vec<Item>> {
     let sql = format!(
@@ -226,11 +247,7 @@ async fn grouped(
     for row in &rows {
         let key: String = row.try_get("k")?;
         let count: i64 = row.try_get("c")?;
-        let name = if key.is_empty() {
-            empty_label.to_owned()
-        } else {
-            key
-        };
+        let name = label(locale, column, &key);
         items.push(Item {
             name,
             count,
@@ -253,7 +270,7 @@ async fn grouped(
     Ok(items)
 }
 
-pub async fn report(settings: &Shortener, link_id: i64) -> laravel::Result<Report> {
+pub async fn report(settings: &Shortener, locale: Locale, link_id: i64) -> laravel::Result<Report> {
     let conn = db::default_connection()?;
     let modifier = format!("{:+} seconds", settings.utc_offset_seconds());
     let zone = settings.zone();
@@ -308,16 +325,26 @@ pub async fn report(settings: &Shortener, link_id: i64) -> laravel::Result<Repor
     for row in &rows {
         by_day.insert(row.try_get("d")?, row.try_get("c")?);
     }
-    let weekdays = ["月", "火", "水", "木", "金", "土", "日"];
+    let weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
     let mut daily = Vec::new();
     let mut date = start;
     loop {
         let key = date.to_string();
         let count = by_day.get(&key).copied().unwrap_or(0);
-        let weekday = weekdays[date.weekday().to_monday_zero_offset() as usize];
+        let weekday = lang::translate(
+            locale,
+            weekdays[date.weekday().to_monday_zero_offset() as usize],
+        );
         daily.push(Bar {
             label: format!("{}/{}", date.month(), date.day()),
-            hint: format!("{}/{}（{weekday}）", date.month(), date.day()),
+            hint: lang::trans(
+                locale,
+                ":date (:weekday)",
+                &[
+                    ("date", format!("{}/{}", date.month(), date.day())),
+                    ("weekday", weekday),
+                ],
+            ),
             count,
             pct: 0.0,
         });
@@ -358,19 +385,12 @@ pub async fn report(settings: &Shortener, link_id: i64) -> laravel::Result<Repor
         .enumerate()
         .map(|(h, &count)| Bar {
             label: h.to_string(),
-            hint: format!("{h}時台"),
+            hint: lang::trans(locale, ":hour:00", &[("hour", h.to_string())]),
             count,
             pct: 0.0,
         })
         .collect();
     scale(&mut hours);
-
-    let mut languages = grouped(link_id, "language", "不明", 6).await?;
-    for item in &mut languages {
-        if let Some((_, name)) = LANGUAGE_NAMES.iter().find(|(code, _)| *code == item.name) {
-            item.name = (*name).to_owned();
-        }
-    }
 
     Ok(Report {
         total,
@@ -383,12 +403,12 @@ pub async fn report(settings: &Shortener, link_id: i64) -> laravel::Result<Repor
         peak_count,
         daily,
         hours,
-        referrers: grouped(link_id, "referrer", "ダイレクト / アプリ", 8).await?,
-        browsers: grouped(link_id, "browser", "その他", 6).await?,
-        os: grouped(link_id, "os", "その他", 6).await?,
-        devices: grouped(link_id, "device", "その他", 3).await?,
-        languages,
-        countries: grouped(link_id, "country", "不明", 6).await?,
+        referrers: grouped(locale, link_id, "referrer", 8).await?,
+        browsers: grouped(locale, link_id, "browser", 6).await?,
+        os: grouped(locale, link_id, "os", 6).await?,
+        devices: grouped(locale, link_id, "device", 3).await?,
+        languages: grouped(locale, link_id, "language", 6).await?,
+        countries: grouped(locale, link_id, "country", 6).await?,
     })
 }
 
@@ -416,7 +436,7 @@ mod tests {
         );
         assert_eq!(
             (iphone.browser, iphone.os, iphone.device, iphone.is_bot),
-            ("Safari", "iOS", "スマホ", false)
+            ("Safari", "iOS", "mobile", false)
         );
 
         let line = classify(
@@ -429,13 +449,13 @@ mod tests {
         );
         assert_eq!(
             (windows.browser, windows.os, windows.device),
-            ("Edge", "Windows", "PC")
+            ("Edge", "Windows", "desktop")
         );
 
         let tablet = classify(
             "Mozilla/5.0 (Linux; Android 14; SM-X710) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
         );
-        assert_eq!((tablet.os, tablet.device), ("Android", "タブレット"));
+        assert_eq!((tablet.os, tablet.device), ("Android", "tablet"));
 
         for bot in [
             "Twitterbot/1.0",

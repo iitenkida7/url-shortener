@@ -11,6 +11,7 @@ use laravel::view::{data, view};
 use crate::config::Shortener;
 use crate::http::controllers::stats;
 use crate::models::{Click, Link};
+use crate::support::lang::Locale;
 use crate::support::{abuse, analytics};
 
 /// `/{code}` を転送し、`/{code}+` は解析ページを返す。
@@ -20,7 +21,8 @@ pub async fn show(
     request: Request,
 ) -> laravel::Result<Response> {
     if let Some(code) = code.strip_suffix('+') {
-        return stats::show(&settings, code).await;
+        let locale = Locale::from_accept_language(request.header(header::ACCEPT_LANGUAGE));
+        return stats::show(&settings, locale, code).await;
     }
 
     let Some(mut link) = Link::find_by_code(&code).await? else {

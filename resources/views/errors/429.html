@@ -1,5 +1,5 @@
 {% extends "errors.layout" %}
-{% block title %}アクセスが多すぎます — {{ host }}{% endblock %}
+{% block title %}{{ __("Too many requests — :host", host=host) }}{% endblock %}
 {% block code %}429{% endblock %}
-{% block heading %}アクセスが多すぎます{% endblock %}
-{% block body %}短時間に多くのリクエストがありました。少し時間をおいてからもう一度お試しください。{% endblock %}
+{% block heading %}{{ __("Too many requests") }}{% endblock %}
+{% block body %}{{ __("We received a lot of requests in a short time. Please wait a moment and try again.") }}{% endblock %}

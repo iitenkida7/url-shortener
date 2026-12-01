@@ -30,17 +30,17 @@ pub fn fingerprint(value: &str) -> String {
     hex::encode(&hasher.finalize()[..16])
 }
 
-/// 入力された URL を正規化し、短縮してよいか判定する。`Ok((url, host))`、エラーはユーザー向けの文言。
+/// 入力された URL を正規化し、短縮してよいか判定する。`Ok((url, host))`。エラーは翻訳キー（英語の原文）。
 pub fn check_url(settings: &Shortener, raw: &str) -> Result<(String, String), &'static str> {
     let raw = raw.trim();
     if raw.is_empty() {
-        return Err("URL を入力してください。");
+        return Err("Please enter a URL.");
     }
     if raw.len() > MAX_URL_LENGTH {
-        return Err("URL が長すぎます（2048 文字まで）。");
+        return Err("The URL is too long (up to 2,048 characters).");
     }
     if raw.chars().any(char::is_whitespace) {
-        return Err("URL に空白を含めることはできません。");
+        return Err("The URL can't contain spaces.");
     }
 
     let candidate = if raw.contains("://") {
@@ -48,18 +48,18 @@ pub fn check_url(settings: &Shortener, raw: &str) -> Result<(String, String), &'
     } else {
         format!("https://{raw}")
     };
-    let url = url::Url::parse(&candidate).map_err(|_| "URL の形式が正しくありません。")?;
+    let url = url::Url::parse(&candidate).map_err(|_| "That doesn't look like a valid URL.")?;
 
     if !matches!(url.scheme(), "http" | "https") {
-        return Err("http:// または https:// の URL のみ短縮できます。");
+        return Err("Only http:// and https:// URLs can be shortened.");
     }
     if !url.username().is_empty() || url.password().is_some() {
-        return Err("ユーザー名やパスワードを含む URL は短縮できません。");
+        return Err("URLs containing a username or password can't be shortened.");
     }
 
     let host = url
         .host_str()
-        .ok_or("URL の形式が正しくありません。")?
+        .ok_or("That doesn't look like a valid URL.")?
         .trim_end_matches('.')
         .to_ascii_lowercase();
 
@@ -83,15 +83,15 @@ pub fn check_url(settings: &Shortener, raw: &str) -> Result<(String, String), &'
         None => true,
     };
     if internal {
-        return Err("この宛先は短縮できません。");
+        return Err("This destination can't be shortened.");
     }
 
     let own = Shortener::own_host();
     if !own.is_empty() && matches_domain(&host, &own) {
-        return Err("このサービスの URL はそれ以上短縮できません。");
+        return Err("Links on this service are already short.");
     }
     if settings.blocks(&host) {
-        return Err("このドメインの URL は短縮できません（他の短縮サービスを含みます）。");
+        return Err("URLs on this domain can't be shortened (including other URL shorteners).");
     }
 
     Ok((url.to_string(), host))
@@ -121,7 +121,7 @@ fn is_internal(ip: IpAddr) -> bool {
     }
 }
 
-/// 作成のレート制限。超えていればユーザー向けの文言を返す。
+/// 作成のレート制限。超えていれば翻訳キー（英語の原文）を返す。
 pub async fn creation_limit(
     settings: &Shortener,
     creator: &str,
@@ -130,17 +130,17 @@ pub async fn creation_limit(
         (
             "create:global".to_owned(),
             Limit::per_hour(settings.create_global_per_hour.max(1)),
-            "現在アクセスが集中しています。しばらくしてからお試しください。",
+            "We're busy right now. Please try again in a little while.",
         ),
         (
             format!("create:minute:{creator}"),
             Limit::per_minute(settings.create_per_minute.max(1)),
-            "短時間に作成しすぎです。1 分ほど待ってからお試しください。",
+            "You're creating links too quickly. Please wait a minute and try again.",
         ),
         (
             format!("create:day:{creator}"),
             Limit::per_day(settings.create_per_day.max(1)),
-            "本日の作成上限に達しました。明日またお試しください。",
+            "You've reached today's limit. Please try again tomorrow.",
         ),
     ];
     for (key, limit, message) in checks {

@@ -23,12 +23,52 @@ async fn link(code: &str, url: &str) -> laravel::Result<Link> {
 }
 
 #[laravel::test]
-async fn the_landing_page_renders(app: Application) {
+async fn the_landing_page_is_english_by_default(app: Application) {
     app.get("/")
         .await
         .assert_ok()
-        .assert_see("長いURLを、短く。")
+        .assert_see("<html lang=\"en\"")
+        .assert_see("Shorten long links.")
+        .assert_dont_see("長いURLを、短く。")
+        .assert_header("content-language", "en")
+        .assert_header_contains("vary", "Accept-Language")
         .assert_see("name=\"_token\"");
+}
+
+#[laravel::test]
+async fn the_landing_page_is_japanese_when_the_browser_prefers_it(app: Application) {
+    app.get("/")
+        .header("accept-language", "ja-JP,ja;q=0.9,en-US;q=0.8")
+        .await
+        .assert_ok()
+        .assert_see("<html lang=\"ja\"")
+        .assert_see("長いURLを、短く。")
+        .assert_header("content-language", "ja");
+
+    // 日本語が 2 番手なら英語。
+    app.get("/")
+        .header("accept-language", "en-US,en;q=0.9,ja;q=0.8")
+        .await
+        .assert_see("Shorten long links.");
+}
+
+#[laravel::test]
+async fn validation_messages_follow_the_language(app: Application) {
+    app.post("/shorten")
+        .from("/")
+        .with_session(filled_form())
+        .form([("url", "https://bit.ly/abc")])
+        .await
+        .assert_redirect_back_with_errors(&["url"]);
+
+    app.post("/shorten")
+        .from("/")
+        .header("accept-language", "ja")
+        .with_session(filled_form())
+        .form([("url", "https://bit.ly/abc")])
+        .follow_redirects()
+        .await
+        .assert_see("このドメインの URL は短縮できません");
 }
 
 #[laravel::test]
@@ -181,7 +221,7 @@ async fn short_links_redirect_and_count_human_clicks(app: Application) -> larave
     assert_eq!(clicks[1].referrer.as_deref(), Some("x.com"));
     assert_eq!(
         (clicks[1].os.as_str(), clicks[1].device.as_str()),
-        ("iOS", "スマホ")
+        ("iOS", "mobile")
     );
     Ok(())
 }
@@ -205,7 +245,7 @@ async fn anyone_can_see_the_analytics(app: Application) -> laravel::Result<()> {
     app.get("/stats1+")
         .await
         .assert_ok()
-        .assert_see("まだクリックがありません");
+        .assert_see("No clicks yet");
 
     app.get("/stats1")
         .header("user-agent", "Mozilla/5.0 (Windows NT 10.0) Chrome/131")
@@ -214,9 +254,16 @@ async fn anyone_can_see_the_analytics(app: Application) -> laravel::Result<()> {
         .await
         .assert_ok()
         .assert_header("x-robots-tag", "noindex")
-        .assert_see("公開アクセス解析")
+        .assert_see("Public analytics")
         .assert_see("https://example.com/report")
+        .assert_see("Desktop")
         .assert_see("Windows");
+    app.get("/stats1+")
+        .header("accept-language", "ja")
+        .await
+        .assert_see("公開アクセス解析")
+        .assert_see("日別クリック")
+        .assert_see("PC");
     Ok(())
 }
 

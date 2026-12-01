@@ -1,5 +1,5 @@
 {% extends "errors.layout" %}
-{% block title %}エラーが発生しました — {{ host }}{% endblock %}
+{% block title %}{{ __("Error — :host", host=host) }}{% endblock %}
 {% block code %}{{ status }}{% endblock %}
-{% block heading %}一時的なエラーが発生しました{% endblock %}
-{% block body %}申し訳ありません。時間をおいてもう一度お試しください。{% endblock %}
+{% block heading %}{{ __("A temporary error occurred") }}{% endblock %}
+{% block body %}{{ __("Sorry about that. Please try again in a little while.") }}{% endblock %}

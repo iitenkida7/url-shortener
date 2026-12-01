@@ -1,6 +1,6 @@
 {% extends "errors.layout" %}
-{% block title %}このリンクは停止されています — {{ host }}{% endblock %}
+{% block title %}{{ __("This link has been disabled — :host", host=host) }}{% endblock %}
 {% block code %}410{% endblock %}
-{% block heading %}このリンクは停止されています{% endblock %}
-{% block body %}利用上の注意に反する使い方が確認されたため、この短縮URLは無効化されました。{% endblock %}
-{% block action %}{{ host }} トップへ{% endblock %}
+{% block heading %}{{ __("This link has been disabled") }}{% endblock %}
+{% block body %}{{ __("This short link was disabled because it was used in a way that breaks our usage notes.") }}{% endblock %}
+{% block action %}{{ __("Go to :host", host=host) }}{% endblock %}

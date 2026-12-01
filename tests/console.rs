@@ -27,7 +27,7 @@ async fn block_and_unblock_a_link(app: Application) -> laravel::Result<()> {
     app.command("links:block aaa111")
         .await
         .assert_successful()
-        .assert_error_output_contains("1 件のリンクを停止しました。");
+        .assert_error_output_contains("Disabled 1 link(s).");
     assert!(!active("aaa111").await?);
     app.get("/aaa111").await.assert_status(410);
 
@@ -57,7 +57,7 @@ async fn block_every_link_of_a_creator_or_host(app: Application) -> laravel::Res
     app.command("links:block spam.example --host")
         .await
         .assert_successful()
-        .assert_error_output_contains("1 件のリンクを停止しました。");
+        .assert_error_output_contains("Disabled 1 link(s).");
     assert!(!active("good01").await?);
     assert!(active("good02").await?);
     Ok(())
