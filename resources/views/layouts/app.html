@@ -136,7 +136,7 @@
     </div>
   </footer>
 
-  <script>
+  <script nonce="{{ csp_nonce() }}">
     // コピーボタン：data-copy の値をクリップボードへ（htmx で差し替わった要素にも効くよう委譲）。
     document.addEventListener('click', async (event) => {
       const button = event.target.closest('[data-copy]');

@@ -229,7 +229,7 @@
 {% endblock %}
 
 {% block scripts %}
-  <script>
+  <script nonce="{{ csp_nonce() }}">
     // 結果カードへスクロールし、Turnstile を描き直す（htmx の差し替え後と、通常の POST 後の両方）。
     function settleGenerator() {
       const result = document.getElementById('result');

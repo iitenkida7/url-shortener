@@ -7,28 +7,42 @@ use laravel::http::{Next, Request, Response, middleware};
 use crate::support::lang::Locale;
 
 /// 外部から読むのは CDN（Tailwind・htmx、SRI つき）と Turnstile（任意）だけ。
-/// htmx の eval 系機能は無効化しているので `unsafe-eval` は許可しない。
-const CONTENT_SECURITY_POLICY: &str = "default-src 'self'; \
-    script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://challenges.cloudflare.com; \
-    style-src 'self' 'unsafe-inline'; \
-    img-src 'self' data:; \
-    frame-src https://challenges.cloudflare.com; \
-    connect-src 'self' https://challenges.cloudflare.com; \
-    base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'";
+///
+/// - インラインの `<script>` はリクエストごとの nonce（`{{ csp_nonce() }}`）があるものだけ実行できる。
+/// - htmx の eval 系機能は無効化しているので `unsafe-eval` は許可しない。
+/// - スタイルは Tailwind のブラウザ版が実行時に `<style>` を差し込み、グラフは `style` 属性を使うので
+///   `unsafe-inline` のまま（style-src に nonce を入れると unsafe-inline が無効になるため入れない）。
+fn content_security_policy(nonce: &str) -> String {
+    format!(
+        "default-src 'self'; \
+         script-src 'self' 'nonce-{nonce}' https://cdn.jsdelivr.net https://challenges.cloudflare.com; \
+         style-src 'self' 'unsafe-inline'; \
+         img-src 'self' data:; \
+         frame-src https://challenges.cloudflare.com; \
+         connect-src 'self' https://challenges.cloudflare.com; \
+         base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'"
+    )
+}
 
 /// フレームワーク標準（X-Frame-Options・nosniff）に加えるセキュリティヘッダー。
 /// ハンドラが自分で付けたヘッダー（転送時の Referrer-Policy など）は上書きしない。
 #[middleware]
 pub async fn security_headers(request: Request, next: Next) -> Response {
+    let nonce = laravel::str::random(32);
+    laravel::view::use_csp_nonce(&nonce);
+
     let mut response = next.run(request).await;
     let headers = response.headers_mut();
+    if let Ok(policy) = HeaderValue::from_str(&content_security_policy(&nonce)) {
+        headers
+            .entry(header::CONTENT_SECURITY_POLICY)
+            .or_insert(policy);
+    }
     let mut set = |name: HeaderName, value: &'static str| {
         headers
             .entry(name)
             .or_insert(HeaderValue::from_static(value));
     };
-
-    set(header::CONTENT_SECURITY_POLICY, CONTENT_SECURITY_POLICY);
     set(header::REFERRER_POLICY, "strict-origin-when-cross-origin");
     set(
         HeaderName::from_static("permissions-policy"),

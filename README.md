@@ -1,6 +1,6 @@
 # clk.jp — short links with public analytics
 
-A free, no-sign-up URL shortener built with [Laravel for Rust](https://crates.io/crates/laravel-rust) (`laravel-rust` 0.1.1) and SQLite.
+A free, no-sign-up URL shortener built with [Laravel for Rust](https://crates.io/crates/laravel-rust) (`laravel-rust` 0.1.2) and SQLite.
 Live at **https://clk.jp**.
 
 - **`/`** — landing page and link generator. Paste a URL and hit “Shorten” (`https://` is optional).
@@ -30,7 +30,7 @@ their preview bots follow the 302 redirect and read the destination page.
 | Clean analytics | Bots and link previews are excluded; repeat clicks by the same visitor (over 3/min) aren’t counted |
 | Privacy | IP addresses are never stored — only an irreversible hash salted with `APP_KEY` |
 | Moderation | `links:block` disables a link immediately (410) |
-| Headers | CSP, Referrer-Policy, Permissions-Policy, and HSTS in production (`src/http/middleware.rs`) |
+| Headers | CSP with a per-request script nonce (no `unsafe-inline` for scripts), Referrer-Policy, Permissions-Policy, and HSTS in production (`src/http/middleware.rs`) |
 | Housekeeping | Bot clicks older than 14 days are deleted automatically (an in-server tick every 6 hours) |
 
 ## Frontend
@@ -39,6 +39,7 @@ No build step other than Rust: assets come from a CDN (jsDelivr, pinned versions
 
 - **Tailwind CSS v4** (`@tailwindcss/browser`) — design tokens live in `@theme` in `layouts/app.html`; dark mode overrides the same variables. Shared pieces (`.btn`, `.card`, …) are in `@layer components`.
 - **htmx 2** — the shorten form swaps only `#generator` (it falls back to a normal POST without JavaScript). `allowEval: false`, so the CSP has no `unsafe-eval`.
+- Inline `<script>` tags carry `nonce="{{ csp_nonce() }}"` (Laravel for Rust 0.1.2’s `view::use_csp_nonce`). Styles keep `unsafe-inline` because the Tailwind browser build injects `<style>` at runtime.
 
 The browser build of Tailwind logs a “not for production” warning in the console. If that ever matters, pre-build the CSS with the standalone Tailwind CLI binary.
 
