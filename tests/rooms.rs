@@ -381,3 +381,36 @@ async fn the_go_box_opens_a_room(app: Application) {
         .await
         .assert_redirect_to("/#rooms");
 }
+
+#[laravel::test]
+async fn shared_rooms_have_og_cards(app: Application) {
+    let owner = claim(&app, "/og-letter").await;
+    app.post("/og-letter")
+        .with_cookies_from(&owner)
+        .form([("f[plugin]", "letter"), ("f[body]", "top secret body")])
+        .await;
+    // クローラー（言語指定なし）
+    let page = app
+        .get("/og-letter")
+        .header("user-agent", "Twitterbot/1.0")
+        .await;
+    page.assert_ok()
+        .assert_see("<meta property=\"og:image\" content=\"https://clk.test/og-letter/og.png\">")
+        .assert_see("summary_large_image");
+    app.get("/og-letter/og.png")
+        .await
+        .assert_ok()
+        .assert_header("content-type", "image/png");
+    app.get("/og.png")
+        .await
+        .assert_ok()
+        .assert_header("content-type", "image/png");
+    app.get("/never-opened/og.png").await.assert_ok();
+    // 日本語の部屋は言語指定がなくても日本語のカード
+    app.get("/%E3%81%99%E3%81%8D")
+        .header("user-agent", "Twitterbot/1.0")
+        .await
+        .assert_see("og:locale\" content=\"ja_JP\"");
+    // 中身は OG に出さない
+    page.assert_dont_see("top secret body\">");
+}

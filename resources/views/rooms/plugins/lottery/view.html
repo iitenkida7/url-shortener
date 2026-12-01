@@ -12,6 +12,11 @@
       <p class="text-sm font-black text-ink-2">{{ __("You drew…") }}</p>
       <p class="mt-2 text-[30px] leading-tight font-black break-words">{{ data["items"][mine.value] }}</p>
     </div>
+    <div class="mt-4">
+      {% set share_url = short_url %}
+      {% set share_text = __("I drew “:item” 🎲 Your turn!", item=data["items"][mine.value]) %}
+      {% include "partials.share" %}
+    </div>
   {% elif not is_owner %}
     <form class="mx-auto mt-6 grid max-w-[340px] gap-2.5" method="post" action="{{ path }}/entry" autocomplete="off">
       {{ csrf_field() }}

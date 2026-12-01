@@ -1,8 +1,6 @@
 {% extends "layouts.app" %}
 
 {% block meta %}
-  <meta property="og:title" content="{{ __(":host — Put anything after the slash", host=host) }}">
-  <meta property="og:description" content="{{ __("Make a URL with any word you like and put a letter, voice message, poll, message board or link in it. First come, first served.") }}">
   <link rel="canonical" href="{{ app_url }}/">
   {% if turnstile_site_key %}<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>{% endif %}
 {% endblock %}
@@ -159,6 +157,11 @@
               <a class="btn btn-sm h-11 sm:h-9" href="{{ created.stats_url }}">{{ icon_chart() }}{{ __("View analytics") }}</a>
               <a class="btn btn-sm h-11 sm:h-9" href="/{{ created.code }}/qr.svg" download="{{ created.code }}-qr.svg">{{ __("QR code") }}</a>
             </div>
+            <div class="mt-3 border-t-2 border-dashed border-line pt-3 [&_[data-share-box]]:justify-start">
+              {% set share_url = created.short_url %}
+              {% set share_text = "" %}
+              {% include "partials.share" %}
+            </div>
           </div>
           <img class="hidden size-[132px] rounded-xl border border-line bg-white p-1.5 sm:block" src="/{{ created.code }}/qr.svg" alt="{{ __("QR code for :url", url=created.short_url) }}" width="132" height="132">
         </div>
@@ -218,6 +221,13 @@
       <h2 class="text-[clamp(22px,3.6vw,32px)] font-black tracking-tight">{{ __("Which word will you take?") }}</h2>
       <p class="mt-1 mb-5 font-bold opacity-90">{{ __("Someone else might grab it first 👀") }}</p>
       <a class="btn border-white bg-white text-accent" href="#rooms">{{ __("Find a room ↑") }}</a>
+    </div>
+
+    <div class="mt-10 text-center">
+      <p class="mb-3 text-sm font-black text-ink-2">{{ __("Tell your friends about clk.jp 💌") }}</p>
+      {% set share_url = app_url ~ "/" %}
+      {% set share_text = __("Put anything after clk.jp/ — letters, voice messages, quizzes… first come, first served 🎀") %}
+      {% include "partials.share" %}
     </div>
   </div>
 </section>

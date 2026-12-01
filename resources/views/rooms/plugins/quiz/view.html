@@ -12,6 +12,11 @@
       <p class="mt-1 text-[64px] leading-none font-black tabular-nums text-accent">{{ mine.value }}<span class="text-2xl">{{ __("pts") }}</span></p>
       <p class="mt-3 font-black">
         {% if mine.value == 100 %}{{ __("Perfect! Certified bestie 👑") }}{% elif mine.value >= 70 %}{{ __("You really know them 💯") }}{% elif mine.value >= 40 %}{{ __("Not bad! Study up 📚") }}{% else %}{{ __("Who even are you?? 😂") }}{% endif %}
+      <div class="mt-4">
+        {% set share_url = short_url %}
+        {% set share_text = __("I got :score on “:title” 🎯 How about you?", score=mine.value, title=data.title) %}
+        {% include "partials.share" %}
+      </div>
       </p>
     </div>
   {% elif is_owner %}
