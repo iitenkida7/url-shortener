@@ -36,6 +36,13 @@ pub fn configure() -> ApplicationBuilder {
                         .map(|_| ())
                 })
                 .name("prune-bot-clicks");
+            ticks
+                .every(6.hours(), || async {
+                    crate::support::maintenance::prune_empty_rooms()
+                        .await
+                        .map(|_| ())
+                })
+                .name("prune-empty-rooms");
         })
         .with_views(|views, config| {
             let settings = config.get::<Shortener>().cloned().unwrap_or_default();

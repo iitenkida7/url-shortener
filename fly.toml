@@ -17,6 +17,8 @@ primary_region = "nrt"  # 東京
   CREATE_PER_DAY = "50"
   CREATE_GLOBAL_PER_HOUR = "600"
   REQUESTS_PER_MINUTE = "240"
+  # 部屋の持ち主・投票済みなどはブラウザのセッションで覚えるので、1 年残す（分）。
+  SESSION_LIFETIME = "525600"
 
 [[mounts]]
   source = "clk_data"

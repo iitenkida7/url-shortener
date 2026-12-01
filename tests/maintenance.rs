@@ -48,3 +48,35 @@ async fn old_bot_clicks_are_pruned_but_human_clicks_are_kept(
     );
     Ok(())
 }
+
+#[laravel::test]
+async fn abandoned_empty_rooms_are_pruned(app: Application) -> laravel::Result<()> {
+    use app::models::{KIND_ROOM, Room};
+    use laravel::testing::MakesHttpRequests;
+
+    let browser = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Mobile Safari/604.1";
+    let now = Timestamp::now();
+    app.travel_to(
+        now.checked_sub(SignedDuration::from_hours(24 * 10))
+            .unwrap(),
+    );
+    app.get("/old-empty")
+        .header("user-agent", browser)
+        .await
+        .assert_ok();
+    app.travel_to(now);
+    app.get("/new-empty")
+        .header("user-agent", browser)
+        .await
+        .assert_ok();
+
+    assert_eq!(app::support::maintenance::prune_empty_rooms().await?, 1);
+    assert!(Link::find_by_code("old-empty").await?.is_none());
+    assert!(
+        Link::find_by_code("new-empty")
+            .await?
+            .is_some_and(|l| l.kind == KIND_ROOM)
+    );
+    assert_eq!(Room::query().count().await?, 1);
+    Ok(())
+}

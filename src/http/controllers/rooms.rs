@@ -129,7 +129,7 @@ pub async fn show_new(
                     link: &link,
                     plugin: EMPTY,
                     owner: visitor.clone(),
-                    claimed_at: Timestamp::now()
+                    claimed_at: laravel::now().timestamp()
                 })
                 .await?;
             }
@@ -165,7 +165,7 @@ pub async fn show(
 
     // 空き部屋の確保期限切れ：次に開いた人のものになる。
     if room.claim_expired() && room.owner != visitor && !analytics::classify(user_agent).is_bot {
-        let now = Timestamp::now();
+        let now = laravel::now().timestamp();
         let id = room.id;
         update!(room {
             owner: visitor.clone(),
@@ -231,7 +231,8 @@ pub async fn show(
         })
         .collect();
     // 訪問者・部屋・日付（表示タイムゾーン）で決まる数。おみくじなど「1 日 1 回」の結果に使う。
-    let today = Timestamp::now()
+    let today = laravel::now()
+        .timestamp()
         .to_zoned_datetime(settings.zone())
         .date()
         .to_string();
@@ -402,7 +403,7 @@ pub async fn place(
         .await?;
     }
 
-    let now = Timestamp::now();
+    let now = laravel::now().timestamp();
     let data = placed.data.to_string();
     update!(room {
         plugin: plugin.id(),
@@ -515,7 +516,7 @@ pub async fn open(session: Session, Params(code): Params<String>) -> laravel::Re
         )
     {
         // 同時に押されても開けられるのは 1 人（opener が空のときだけ書く）。
-        let now = Timestamp::now();
+        let now = laravel::now().timestamp();
         update!(Room::query().filter(Room::id.eq(room.id) & Room::opener.is_null()) {
             opener: Some(visitor),
             opened_at: Some(now),
@@ -557,7 +558,7 @@ pub async fn close(session: Session, Params(code): Params<String>) -> laravel::R
     };
     let closable = rooms::find(&room.plugin).is_some_and(|p| p.closable());
     if closable && rules::is_owner(&room, &rules::visitor(&session)) && room.closed_at.is_none() {
-        let now = Timestamp::now();
+        let now = laravel::now().timestamp();
         update!(room {
             closed_at: Some(now)
         })

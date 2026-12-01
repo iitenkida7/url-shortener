@@ -55,7 +55,8 @@ impl Room {
     pub fn claim_expired(&self) -> bool {
         self.is_empty()
             && self.claimed_at
-                < Timestamp::now()
+                < laravel::now()
+                    .timestamp()
                     .checked_sub(SignedDuration::from_hours(CLAIM_HOURS))
                     .unwrap_or(Timestamp::UNIX_EPOCH)
     }

@@ -180,7 +180,7 @@ pub fn check_opens_at(
         .to_zoned_datetime(settings.zone())
         .map_err(|_| "Pick a valid date and time.")?
         .timestamp();
-    let now = Timestamp::now();
+    let now = laravel::now().timestamp();
     if at <= now {
         return Err("The opening time has to be in the future.");
     }
@@ -234,7 +234,10 @@ pub enum Gate {
 }
 
 pub fn gate(room: &Room, visitor: &str, session: &Session, code: &str) -> Option<Gate> {
-    if room.opens_at.is_some_and(|at| at > Timestamp::now()) {
+    if room
+        .opens_at
+        .is_some_and(|at| at > laravel::now().timestamp())
+    {
         return Some(Gate::Capsule);
     }
     if room.secret.is_some() && !unlocked(session, code) {
