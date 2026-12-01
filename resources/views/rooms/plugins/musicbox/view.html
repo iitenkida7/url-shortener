@@ -10,13 +10,12 @@
     const button = document.querySelector('[data-music]');
     const box = document.querySelector('[data-box]');
     const freq = (n) => { const i = { C: -9, D: -7, E: -5, F: -4, G: -2, A: 0, B: 2 }[n[0]] + (n.includes('#') ? 1 : 0); return 440 * Math.pow(2, (i + (parseInt(n.slice(-1)) - 4) * 12) / 12); };
-    let ctx;
     button.addEventListener('click', () => {
-      ctx = ctx || new AudioContext();
+      const ctx = window.clkAudio();
       const notes = button.dataset.music.split(/\s+/);
       notes.forEach((n, i) => {
         if (n === '-') return;
-        const t = ctx.currentTime + i * 0.34;
+        const t = ctx.currentTime + 0.05 + i * 0.34;
         [1, 2.76, 5.4].forEach((m, k) => {
           const o = ctx.createOscillator(), g = ctx.createGain();
           o.type = 'sine'; o.frequency.value = freq(n) * m;
