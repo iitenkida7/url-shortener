@@ -14,7 +14,7 @@
 | 対策 | 内容 |
 |---|---|
 | URL ポリシー | http/https のみ。他の短縮サービス・自ドメイン・内部アドレス（localhost / プライベート IP / `.local` 等）・ID/パスワード入り URL を拒否。`BLOCKED_DOMAINS` で追加可 |
-| レート制限 | IP 単位で 1 分 5 件・1 日 50 件、サービス全体で 1 時間 600 件（環境変数で変更可） |
+| レート制限 | 作成は IP 単位で 1 分 5 件・1 日 50 件、全体で 1 時間 600 件（画面で案内）。全リクエストは IP 単位で 1 分 240 回（`Throttle`、超過は 429） |
 | bot 対策 | ハニーポット欄、フォーム表示から 1.2 秒未満の送信を拒否、CSRF。任意で Cloudflare Turnstile |
 | 集計の汚染防止 | bot / プレビュー取得は集計から除外、同じ訪問者の連打（1 分 3 回超）は数えない |
 | プライバシー | IP は保存しない（`APP_KEY` をソルトにした不可逆ハッシュのみ） |
@@ -67,13 +67,14 @@ gh secret set FLY_API_TOKEN --repo iitenkida7/url-shortener
 |---|---|---|
 | `APP_URL` | `https://clk.jp` | 短縮 URL の表示に使う公開 URL |
 | `APP_KEY` | — | **必須（secret）** |
-| `CLIENT_IP_HEADER` | `fly-client-ip` | クライアント IP のヘッダー |
+| `TRUSTED_PROXIES` | 私設アドレス帯 | `X-Forwarded-For` を信じるプロキシ（Fly のエッジ） |
 | `COUNTRY_HEADER` | なし | 国コードのヘッダー（Cloudflare 経由なら `cf-ipcountry`） |
-| `CREATE_PER_MINUTE` / `CREATE_PER_DAY` / `CREATE_GLOBAL_PER_HOUR` | 5 / 50 / 600 | レート制限 |
+| `CREATE_PER_MINUTE` / `CREATE_PER_DAY` / `CREATE_GLOBAL_PER_HOUR` | 5 / 50 / 600 | 作成のレート制限 |
+| `REQUESTS_PER_MINUTE` | 240 | 1 IP あたりの全リクエスト上限 |
 | `BLOCKED_DOMAINS` | なし | 追加でブロックするドメイン（カンマ区切り） |
 | `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` | なし | 両方設定で Turnstile 有効 |
 | `ABUSE_CONTACT` | なし | 不正報告先（フッターに表示） |
-| `TRUSTED_HOSTS` | なし | `APP_URL` と `*.fly.dev` 以外に許可するホスト |
+| `TRUSTED_HOSTS` | `*.fly.dev` | `APP_URL` のホスト以外に許可するホスト |
 | `DISPLAY_TIMEZONE` | `Asia/Tokyo` | 解析の日付・時間帯の基準 |
 
 ## 運用
@@ -91,13 +92,28 @@ fly ssh console -C "sqlite3 /data/clk.sqlite"              # 直接 SQL
 
 ## 構成
 
+Laravel for Rust の流儀に沿った構成。アプリ本体はライブラリクレート `app`、バイナリ `clk` は `app::configure().run()` だけ。
+
 ```
-src/main.rs        ルーティングと起動
-src/handlers.rs    LP・作成・転送・解析・QR
-src/guard.rs       乱用対策（URL ポリシー・レート制限・Turnstile・IP ハッシュ）
-src/analytics.rs   UA 判定と解析の集計
-src/commands.rs    links:block / unblock / recent
-src/models.rs      Link / Click
-database/migrations/
-resources/views/   MiniJinja テンプレート（LP・解析・410・404）
+src/
+  main.rs                 エントリポイント（app::configure().run()）
+  lib.rs                  クレート `app`
+  app.rs                  Application::configure() の組み立て（ミドルウェア・ビュー・ルート・マイグレーション）
+  config.rs               設定セクション `Shortener`（#[derive(Section)]、自動で登録）
+  routes/web.rs           web ルート（Throttle つき）
+  http/
+    controllers/          home（LP・作成）/ links（転送・QR）/ stats（解析）
+    requests/             フォーム入力（#[laravel::input]）
+    resources.rs          ビューに渡す形
+  models/                 Link / Click（#[model]）
+  console/links.rs        #[command] 関数（links:block / unblock / recent、自動で登録）
+  support/                abuse（乱用対策）/ analytics（UA 判定・集計）/ format（ビュー用フィルター）
+  testing.rs              テスト用アプリ（#[laravel::test] が使う。インメモリ SQLite + refresh_database）
+database/migrations/      マイグレーション
+resources/views/          MiniJinja テンプレート（LP・解析・410・404）
+tests/                    HTTP・コンソールの機能テスト
 ```
+
+- クライアント IP はフレームワークの `request.ip()`（`trust_proxies` で Fly のエッジを信頼）
+- `host`・`abuse_contact` は `ViewConfig::share` で全ビューに共有
+- `app` クレートの設定セクション・コマンドはフレームワークが自動で見つける（`discover` 呼び出し不要）

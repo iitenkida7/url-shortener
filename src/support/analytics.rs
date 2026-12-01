@@ -7,7 +7,7 @@ use laravel::db::sqlx::AssertSqlSafe;
 use laravel::time::{SignedDuration, Timestamp};
 use serde::Serialize;
 
-use crate::settings::Settings;
+use crate::config::Shortener;
 
 pub struct Visit {
     pub browser: &'static str,
@@ -17,9 +17,34 @@ pub struct Visit {
 }
 
 const BOT_MARKERS: &[&str] = &[
-    "bot", "crawl", "spider", "slurp", "preview", "facebookexternalhit", "embedly", "curl/", "wget", "python",
-    "headless", "go-http", "java/", "okhttp", "axios", "node-fetch", "httpclient", "libwww", "scrapy", "phantomjs",
-    "lighthouse", "pingdom", "uptime", "monitor", "fetcher", "whatsapp", "skypeuripreview", "vkshare",
+    "bot",
+    "crawl",
+    "spider",
+    "slurp",
+    "preview",
+    "facebookexternalhit",
+    "embedly",
+    "curl/",
+    "wget",
+    "python",
+    "headless",
+    "go-http",
+    "java/",
+    "okhttp",
+    "axios",
+    "node-fetch",
+    "httpclient",
+    "libwww",
+    "scrapy",
+    "phantomjs",
+    "lighthouse",
+    "pingdom",
+    "uptime",
+    "monitor",
+    "fetcher",
+    "whatsapp",
+    "skypeuripreview",
+    "vkshare",
 ];
 
 pub fn classify(user_agent: &str) -> Visit {
@@ -27,9 +52,16 @@ pub fn classify(user_agent: &str) -> Visit {
     let lower = ua.to_ascii_lowercase();
     let is_bot = lower.trim().is_empty() || BOT_MARKERS.iter().any(|m| lower.contains(m));
 
-    let device = if ua.contains("iPad") || ua.contains("Tablet") || (ua.contains("Android") && !ua.contains("Mobile")) {
+    let device = if ua.contains("iPad")
+        || ua.contains("Tablet")
+        || (ua.contains("Android") && !ua.contains("Mobile"))
+    {
         "タブレット"
-    } else if ua.contains("Mobi") || ua.contains("iPhone") || ua.contains("iPod") || ua.contains("Android") {
+    } else if ua.contains("Mobi")
+        || ua.contains("iPhone")
+        || ua.contains("iPod")
+        || ua.contains("Android")
+    {
         "スマホ"
     } else {
         "PC"
@@ -73,14 +105,23 @@ pub fn classify(user_agent: &str) -> Visit {
         "その他"
     };
 
-    Visit { browser, os, device, is_bot }
+    Visit {
+        browser,
+        os,
+        device,
+        is_bot,
+    }
 }
 
 /// Referer をホスト名に要約する。直接アクセスは `None`。
-pub fn referrer_host(settings: &Settings, referer: Option<&str>) -> Option<String> {
-    let host = url::Url::parse(referer?).ok()?.host_str()?.to_ascii_lowercase();
+pub fn referrer_host(referer: Option<&str>) -> Option<String> {
+    let host = url::Url::parse(referer?)
+        .ok()?
+        .host_str()?
+        .to_ascii_lowercase();
     let host = host.strip_prefix("www.").unwrap_or(&host).to_owned();
-    if !settings.own_host.is_empty() && host == settings.own_host {
+    let own = Shortener::own_host();
+    if !own.is_empty() && host == own {
         return None;
     }
     let host = match host.as_str() {
@@ -95,7 +136,12 @@ pub fn referrer_host(settings: &Settings, referer: Option<&str>) -> Option<Strin
 
 /// Accept-Language の先頭の言語（例: `ja`, `en`）。
 pub fn language(accept_language: Option<&str>) -> Option<String> {
-    let first = accept_language?.split(',').next()?.split(';').next()?.trim();
+    let first = accept_language?
+        .split(',')
+        .next()?
+        .split(';')
+        .next()?
+        .trim();
     let primary = first.split('-').next()?.to_ascii_lowercase();
     (!primary.is_empty() && primary.len() <= 8 && primary != "*").then_some(primary)
 }
@@ -145,26 +191,55 @@ pub struct Report {
 pub const DAYS: i64 = 30;
 
 const LANGUAGE_NAMES: &[(&str, &str)] = &[
-    ("ja", "日本語"), ("en", "英語"), ("zh", "中国語"), ("ko", "韓国語"), ("es", "スペイン語"), ("fr", "フランス語"),
-    ("de", "ドイツ語"), ("pt", "ポルトガル語"), ("it", "イタリア語"), ("ru", "ロシア語"), ("th", "タイ語"),
-    ("vi", "ベトナム語"), ("id", "インドネシア語"),
+    ("ja", "日本語"),
+    ("en", "英語"),
+    ("zh", "中国語"),
+    ("ko", "韓国語"),
+    ("es", "スペイン語"),
+    ("fr", "フランス語"),
+    ("de", "ドイツ語"),
+    ("pt", "ポルトガル語"),
+    ("it", "イタリア語"),
+    ("ru", "ロシア語"),
+    ("th", "タイ語"),
+    ("vi", "ベトナム語"),
+    ("id", "インドネシア語"),
 ];
 
-async fn grouped(link_id: i64, column: &str, empty_label: &str, limit: i64) -> laravel::Result<Vec<Item>> {
+async fn grouped(
+    link_id: i64,
+    column: &str,
+    empty_label: &str,
+    limit: i64,
+) -> laravel::Result<Vec<Item>> {
     let sql = format!(
         "SELECT COALESCE({column}, '') AS k, COUNT(*) AS c FROM clicks \
          WHERE link_id = ? AND is_bot = 0 GROUP BY k ORDER BY c DESC LIMIT {limit}"
     );
     let conn = db::default_connection()?;
-    let rows = conn.query(AssertSqlSafe(sql)).bind(link_id).select().await?;
+    let rows = conn
+        .query(AssertSqlSafe(sql))
+        .bind(link_id)
+        .select()
+        .await?;
     let mut items = Vec::new();
     for row in &rows {
         let key: String = row.try_get("k")?;
         let count: i64 = row.try_get("c")?;
-        let name = if key.is_empty() { empty_label.to_owned() } else { key };
-        items.push(Item { name, count, pct: 0.0, share: 0.0 });
+        let name = if key.is_empty() {
+            empty_label.to_owned()
+        } else {
+            key
+        };
+        items.push(Item {
+            name,
+            count,
+            pct: 0.0,
+            share: 0.0,
+        });
     }
-    let total: i64 = conn.query("SELECT COUNT(*) FROM clicks WHERE link_id = ? AND is_bot = 0")
+    let total: i64 = conn
+        .query("SELECT COUNT(*) FROM clicks WHERE link_id = ? AND is_bot = 0")
         .bind(link_id)
         .scalar::<i64>()
         .await?
@@ -178,7 +253,7 @@ async fn grouped(link_id: i64, column: &str, empty_label: &str, limit: i64) -> l
     Ok(items)
 }
 
-pub async fn report(settings: &Settings, link_id: i64) -> laravel::Result<Report> {
+pub async fn report(settings: &Shortener, link_id: i64) -> laravel::Result<Report> {
     let conn = db::default_connection()?;
     let modifier = format!("{:+} seconds", settings.utc_offset_seconds());
     let zone = settings.zone();
@@ -194,17 +269,18 @@ pub async fn report(settings: &Settings, link_id: i64) -> laravel::Result<Report
         .to_zoned_datetime(zone.clone())
         .date();
 
-    let totals = conn.query(
-        "SELECT \
+    let totals = conn
+        .query(
+            "SELECT \
            COALESCE(SUM(CASE WHEN is_bot = 0 THEN 1 ELSE 0 END), 0) AS total, \
            COUNT(DISTINCT CASE WHEN is_bot = 0 THEN visitor END) AS uniq, \
            COALESCE(SUM(CASE WHEN is_bot = 1 THEN 1 ELSE 0 END), 0) AS bots, \
            MAX(CASE WHEN is_bot = 0 THEN created_at END) AS last_click \
          FROM clicks WHERE link_id = ?",
-    )
-    .bind(link_id)
-    .select_one()
-    .await?;
+        )
+        .bind(link_id)
+        .select_one()
+        .await?;
     let (total, unique, bots, last_click) = match &totals {
         Some(row) => (
             row.try_get::<i64>("total")?,
@@ -216,17 +292,18 @@ pub async fn report(settings: &Settings, link_id: i64) -> laravel::Result<Report
     };
 
     // 日別（表示タイムゾーン基準）。
-    let rows = conn.query(AssertSqlSafe(
-        "SELECT date(created_at, ?) AS d, COUNT(*) AS c FROM clicks \
+    let rows = conn
+        .query(AssertSqlSafe(
+            "SELECT date(created_at, ?) AS d, COUNT(*) AS c FROM clicks \
          WHERE link_id = ? AND is_bot = 0 AND date(created_at, ?) >= ? GROUP BY d"
-            .to_owned(),
-    ))
-    .bind(modifier.clone())
-    .bind(link_id)
-    .bind(modifier.clone())
-    .bind(start.to_string())
-    .select()
-    .await?;
+                .to_owned(),
+        ))
+        .bind(modifier.clone())
+        .bind(link_id)
+        .bind(modifier.clone())
+        .bind(start.to_string())
+        .select()
+        .await?;
     let mut by_day: HashMap<String, i64> = HashMap::new();
     for row in &rows {
         by_day.insert(row.try_get("d")?, row.try_get("c")?);
@@ -260,14 +337,15 @@ pub async fn report(settings: &Settings, link_id: i64) -> laravel::Result<Report
     scale(&mut daily);
 
     // 時間帯別。
-    let rows = conn.query(
-        "SELECT CAST(strftime('%H', created_at, ?) AS INTEGER) AS h, COUNT(*) AS c FROM clicks \
+    let rows = conn
+        .query(
+            "SELECT CAST(strftime('%H', created_at, ?) AS INTEGER) AS h, COUNT(*) AS c FROM clicks \
          WHERE link_id = ? AND is_bot = 0 GROUP BY h",
-    )
-    .bind(modifier.clone())
-    .bind(link_id)
-    .select()
-    .await?;
+        )
+        .bind(modifier.clone())
+        .bind(link_id)
+        .select()
+        .await?;
     let mut by_hour = [0i64; 24];
     for row in &rows {
         let hour: i64 = row.try_get("h")?;
@@ -278,7 +356,12 @@ pub async fn report(settings: &Settings, link_id: i64) -> laravel::Result<Report
     let mut hours: Vec<Bar> = by_hour
         .iter()
         .enumerate()
-        .map(|(h, &count)| Bar { label: h.to_string(), hint: format!("{h}時台"), count, pct: 0.0 })
+        .map(|(h, &count)| Bar {
+            label: h.to_string(),
+            hint: format!("{h}時台"),
+            count,
+            pct: 0.0,
+        })
         .collect();
     scale(&mut hours);
 
@@ -312,44 +395,79 @@ pub async fn report(settings: &Settings, link_id: i64) -> laravel::Result<Report
 fn scale(bars: &mut [Bar]) {
     let max = bars.iter().map(|b| b.count).max().unwrap_or(0);
     for bar in bars {
-        bar.pct = if max == 0 { 0.0 } else { (bar.count as f64 / max as f64 * 100.0).round() };
+        bar.pct = if max == 0 {
+            0.0
+        } else {
+            (bar.count as f64 / max as f64 * 100.0).round()
+        };
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use laravel::config::Env;
+    use laravel::Application;
 
     use super::*;
 
-    #[test]
+    #[laravel::test]
     fn classifies_user_agents() {
-        let iphone = classify("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1");
-        assert_eq!((iphone.browser, iphone.os, iphone.device, iphone.is_bot), ("Safari", "iOS", "スマホ", false));
+        let iphone = classify(
+            "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+        );
+        assert_eq!(
+            (iphone.browser, iphone.os, iphone.device, iphone.is_bot),
+            ("Safari", "iOS", "スマホ", false)
+        );
 
-        let line = classify("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Safari Line/14.1.0");
+        let line = classify(
+            "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Safari Line/14.1.0",
+        );
         assert_eq!(line.browser, "LINE");
 
-        let windows = classify("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0");
-        assert_eq!((windows.browser, windows.os, windows.device), ("Edge", "Windows", "PC"));
+        let windows = classify(
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0",
+        );
+        assert_eq!(
+            (windows.browser, windows.os, windows.device),
+            ("Edge", "Windows", "PC")
+        );
 
-        let tablet = classify("Mozilla/5.0 (Linux; Android 14; SM-X710) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
+        let tablet = classify(
+            "Mozilla/5.0 (Linux; Android 14; SM-X710) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        );
         assert_eq!((tablet.os, tablet.device), ("Android", "タブレット"));
 
-        for bot in ["Twitterbot/1.0", "Slackbot-LinkExpanding 1.0", "facebookexternalhit/1.1", "curl/8.5.0", ""] {
+        for bot in [
+            "Twitterbot/1.0",
+            "Slackbot-LinkExpanding 1.0",
+            "facebookexternalhit/1.1",
+            "curl/8.5.0",
+            "",
+        ] {
             assert!(classify(bot).is_bot, "{bot:?} should be a bot");
         }
     }
 
-    #[test]
-    fn summarizes_referrers_and_languages() {
-        let s = Settings::from_env(&Env::from_iter([("APP_URL", "https://clk.jp")]));
-        assert_eq!(referrer_host(&s, Some("https://t.co/abc")).as_deref(), Some("x.com"));
-        assert_eq!(referrer_host(&s, Some("https://www.google.co.jp/")).as_deref(), Some("google"));
-        assert_eq!(referrer_host(&s, Some("https://www.example.com/page")).as_deref(), Some("example.com"));
-        assert_eq!(referrer_host(&s, Some("https://clk.jp/abc+")), None);
-        assert_eq!(referrer_host(&s, None), None);
+    #[laravel::test]
+    fn summarizes_referrers(_app: Application) {
+        assert_eq!(
+            referrer_host(Some("https://t.co/abc")).as_deref(),
+            Some("x.com")
+        );
+        assert_eq!(
+            referrer_host(Some("https://www.google.co.jp/")).as_deref(),
+            Some("google")
+        );
+        assert_eq!(
+            referrer_host(Some("https://www.example.com/page")).as_deref(),
+            Some("example.com")
+        );
+        assert_eq!(referrer_host(Some("https://clk.test/abc+")), None);
+        assert_eq!(referrer_host(None), None);
+    }
 
+    #[laravel::test]
+    fn reads_the_primary_language() {
         assert_eq!(language(Some("ja,en-US;q=0.9")).as_deref(), Some("ja"));
         assert_eq!(language(Some("en-US,en;q=0.9")).as_deref(), Some("en"));
         assert_eq!(language(Some("*")), None);

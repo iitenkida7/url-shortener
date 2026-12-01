@@ -3610,7 +3610,6 @@ dependencies = [
  "bytes",
  "libc",
  "mio",
- "parking_lot",
  "pin-project-lite",
  "signal-hook-registry",
  "socket2",
@@ -3928,7 +3927,6 @@ dependencies = [
 name = "url-shortener"
 version = "0.1.0"
 dependencies = [
- "clap",
  "hex",
  "laravel-rust",
  "qrcode",
@@ -3936,7 +3934,6 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.10.9",
- "tokio",
  "url",
 ]
 

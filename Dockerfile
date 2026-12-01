@@ -4,16 +4,21 @@
 FROM rust:1.100-bookworm AS build
 WORKDIR /app
 
-# 依存だけ先にビルドしてキャッシュする。
+# 依存だけ先にビルドしてキャッシュする（空の lib / main でビルド）。
 COPY Cargo.toml Cargo.lock ./
-RUN mkdir src && echo "fn main() {}" > src/main.rs \
+RUN mkdir src \
+ && echo "fn main() {}" > src/main.rs \
+ && touch src/lib.rs \
  && cargo build --release --locked \
- && rm -rf src target/release/deps/url_shortener* target/release/url-shortener*
+ && rm -rf src
 
 COPY src ./src
 COPY database ./database
 COPY resources ./resources
-RUN cargo build --release --locked
+# COPY したファイルの更新時刻はダミーより古いことがあり、そのままだと再ビルドされない。
+RUN touch src/main.rs src/lib.rs \
+ && cargo build --release --locked \
+ && ./target/release/clk list > /dev/null
 
 # ---- runtime ----
 FROM debian:bookworm-slim
@@ -24,7 +29,7 @@ RUN apt-get update \
  && mkdir -p /data && chown app /data
 
 WORKDIR /app
-COPY --from=build /app/target/release/url-shortener /app/clk
+COPY --from=build /app/target/release/clk /app/clk
 COPY resources ./resources
 COPY docker-entrypoint.sh /app/docker-entrypoint.sh
 

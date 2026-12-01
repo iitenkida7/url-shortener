@@ -5,6 +5,15 @@ edition = "2024"
 rust-version = "1.99"
 publish = false
 
+# Laravel for Rust の流儀：アプリ本体はライブラリ `app`（`#[laravel::test]` は `app::testing::create` を使う）。
+[lib]
+name = "app"
+path = "src/lib.rs"
+
+[[bin]]
+name = "clk"
+path = "src/main.rs"
+
 [dependencies]
 laravel-rust = { version = "0.1.1", features = ["database-sqlite"] }
 serde = { version = "1", features = ["derive"] }
@@ -14,10 +23,7 @@ sha2 = "0.10"
 hex = "0.4"
 url = "2"
 qrcode = { version = "0.14", default-features = false, features = ["svg"] }
-clap = { version = "4", features = ["derive"] }
 
-[dev-dependencies]
-tokio = { version = "1", features = ["full"] }
 
 [profile.release]
 lto = "thin"

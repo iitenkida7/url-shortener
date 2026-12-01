@@ -1,6 +1,4 @@
 {% extends "layouts.app" %}
-{% set host = app_url | replace("https://", "") | replace("http://", "") %}
-{% set abuse_contact = none %}
 {% block title %}ページが見つかりません — {{ host }}{% endblock %}
 {% block meta %}<meta name="robots" content="noindex">{% endblock %}
 {% block styles %}

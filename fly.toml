@@ -12,11 +12,11 @@ primary_region = "nrt"  # 東京
 [env]
   APP_NAME = "clk.jp"
   APP_URL = "https://clk.jp"
-  CLIENT_IP_HEADER = "fly-client-ip"
   DISPLAY_TIMEZONE = "Asia/Tokyo"
   CREATE_PER_MINUTE = "5"
   CREATE_PER_DAY = "50"
   CREATE_GLOBAL_PER_HOUR = "600"
+  REQUESTS_PER_MINUTE = "240"
 
 [[mounts]]
   source = "clk_data"
