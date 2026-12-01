@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{% block title %}{{ __(":host — Put anything after the slash", host=host) }}{% endblock %}</title>
   <meta name="description" content="{% block description %}{{ __("Make a URL with any word you like and put a letter, voice message, poll, message board or link in it. First come, first served.") }}{% endblock %}">
-  <meta name="theme-color" content="#fff4f9" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#170c20" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#fff4f9">
+  <meta name="color-scheme" content="light">
   {# シェアされたときの見え方。ページごとに og_* ブロックで上書きする。画像は /og.png と /{code}/og.png。 #}
   <meta property="og:site_name" content="{{ host }}">
   <meta property="og:type" content="website">
@@ -35,7 +35,7 @@
           integrity="sha384-Akqfrbj/HpNVo8k11SXBb6TlBWmXXlYQrCSqEWmyKJe+hDm3Z/B2WVG4smwBkRVm" crossorigin="anonymous"></script>
 
   <style type="text/tailwindcss">
-    /* デザイントークン：ミルクピンク × ラベンダー × ミント。ダークモードは夜のネオン。 */
+    /* デザイントークン：ミルクピンク × ラベンダー × ミント。ライトのみ。 */
     @theme {
       --color-paper: #fff4f9;
       --color-surface: #ffffff;
@@ -66,34 +66,8 @@
     }
 
     @layer base {
-      @media (prefers-color-scheme: dark) {
-        :root {
-          --color-paper: #170c20;
-          --color-surface: #24142f;
-          --color-ink: #fff0fa;
-          --color-ink-2: #e2c8ea;
-          --color-muted: #a98bb5;
-          --color-line: #3d2650;
-          --color-line-2: #2e1b3c;
-          --color-accent: #ff6fb0;
-          --color-on-accent: #1a0b1f;
-          --color-accent-soft: #3f1a37;
-          --color-accent-2: #a04f80;
-          --color-lavender: #b9a0ff;
-          --color-lavender-soft: #2c2050;
-          --color-mint: #5ce6cb;
-          --color-mint-soft: #123a37;
-          --color-lemon: #ffd95c;
-          --color-lemon-soft: #3a3014;
-          --color-warm: #ffa27e;
-          --color-good: #48e0b6;
-          --color-bad: #ff7aa0;
-          --color-bad-soft: #3f1726;
-          --shadow-card: 0 1px 0 rgb(255 255 255 / .04) inset, 0 14px 34px -16px rgb(0 0 0 / .7);
-          --shadow-puffy: 0 2px 0 rgb(255 255 255 / .25) inset, 0 8px 22px -6px rgb(255 111 176 / .55);
-          color-scheme: dark;
-        }
-      }
+      /* ダークモードは使わない（女子高生向けのパステルを常に表示）。 */
+      :root { color-scheme: light; }
       body { font-feature-settings: "palt"; }
       .mono, code, kbd { font-feature-settings: normal; }
     }

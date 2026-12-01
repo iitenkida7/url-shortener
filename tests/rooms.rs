@@ -474,3 +474,47 @@ async fn make_it_first_then_name_the_url(app: Application) -> laravel::Result<()
     app.get("/new/nope").await.assert_status(404);
     Ok(())
 }
+
+#[laravel::test]
+async fn previews_and_prefetches_never_open_a_one_time_message(app: Application) {
+    let owner = claim(&app, "/only-you").await;
+    app.post("/only-you")
+        .with_cookies_from(&owner)
+        .form([
+            ("f[plugin]", "letter"),
+            ("f[body]", "secret confession"),
+            ("f[once]", "1"),
+        ])
+        .await;
+
+    // SNS のプレビュー取得・先読み・リンク巡回は GET だけ。何度来ても開封されず、本文も返さない。
+    for agent in [
+        "Twitterbot/1.0",
+        "facebookexternalhit/1.1",
+        "Mozilla/5.0 (compatible; Line/14.0)",
+        "Slackbot-LinkExpanding 1.0",
+        BROWSER,
+    ] {
+        app.get("/only-you")
+            .header("user-agent", agent)
+            .await
+            .assert_dont_see("secret confession");
+        app.get("/only-you/og.png")
+            .header("user-agent", agent)
+            .await
+            .assert_ok();
+    }
+    assert!(
+        room("only-you").await.opener.is_none(),
+        "GET must never open it"
+    );
+
+    // ボタン（POST）を押した人が最初の 1 人。
+    let reader = app.get("/only-you").header("user-agent", BROWSER).await;
+    app.post("/only-you/open").with_cookies_from(&reader).await;
+    app.get("/only-you")
+        .with_cookies_from(&reader)
+        .await
+        .assert_see("secret confession");
+    assert!(room("only-you").await.opener.is_some());
+}
