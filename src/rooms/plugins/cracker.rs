@@ -23,6 +23,9 @@ impl Plugin for Cracker {
     fn tagline(&self) -> &'static str {
         "Everyone mashes the button to send congrats. Watch the counter go up."
     }
+    fn action(&self) -> &'static str {
+        "Celebrate someone"
+    }
     fn gated(&self) -> bool {
         false
     }

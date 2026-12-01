@@ -23,6 +23,9 @@ impl Plugin for Quiz {
     fn tagline(&self) -> &'static str {
         "“How well do you know me?” 3–5 questions with a score card."
     }
+    fn action(&self) -> &'static str {
+        "Make a quiz about me"
+    }
 
     fn place(&self, input: &Input, _ctx: &Ctx) -> Result<Placed, &'static str> {
         let title = check_text(input.text("quiz_title").as_deref(), 40, true)?;

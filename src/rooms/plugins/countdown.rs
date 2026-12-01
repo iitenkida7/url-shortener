@@ -20,6 +20,9 @@ impl Plugin for Countdown {
     fn tagline(&self) -> &'static str {
         "Count down to a birthday, a concert or graduation — together."
     }
+    fn action(&self) -> &'static str {
+        "Count down together"
+    }
     fn gated(&self) -> bool {
         false
     }

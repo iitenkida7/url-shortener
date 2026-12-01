@@ -38,8 +38,8 @@ pub async fn site() -> laravel::Result<Response> {
     image(
         &Card {
             eyebrow: "FIRST COME, FIRST SERVED".into(),
-            title: "URLのうしろに、なんでも置ける。".into(),
-            subtitle: "Put anything after the slash ・ 手紙・ボイス・投票・クイズ".into(),
+            title: "やりたいこと、URLにして送ろう。".into(),
+            subtitle: "手紙・クイズ・相性診断・お祝い・ボイス…".into(),
             footer: format!("{}/好きな言葉", Shortener::display_host()),
             colors: og::theme("site"),
         },

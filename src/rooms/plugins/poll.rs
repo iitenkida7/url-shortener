@@ -22,6 +22,9 @@ impl Plugin for Poll {
     fn tagline(&self) -> &'static str {
         "Ask a question with 2–4 choices. One vote each."
     }
+    fn action(&self) -> &'static str {
+        "Ask everyone"
+    }
 
     fn place(&self, input: &Input, _ctx: &Ctx) -> Result<Placed, &'static str> {
         let question = check_text(input.text("question").as_deref(), MAX_TITLE_CHARS, true)?;

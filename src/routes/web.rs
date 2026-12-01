@@ -21,6 +21,9 @@ pub fn routes(route: &mut Router, settings: &Shortener) {
             route.get("/og.png", og::site);
             route.get("/{code}/og.png", og::room);
             route.get("/go", rooms::go);
+            // やりたいことから始める：/new/letter など。
+            route.get("/new/{plugin}", rooms::new_room);
+            route.post("/new/{plugin}", rooms::create_room);
             // 部屋への操作（置く・書き込む・開封・合言葉・締め切り・通報）。
             route.post("/{code}", rooms::place);
             route.post("/{code}/entry", rooms::entry);

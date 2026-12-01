@@ -44,6 +44,9 @@ impl Plugin for Affinity {
     fn tagline(&self) -> &'static str {
         "Friends type their name to see how compatible you are. You see who checked."
     }
+    fn action(&self) -> &'static str {
+        "Make a love match"
+    }
     fn gated(&self) -> bool {
         false
     }

@@ -33,6 +33,9 @@ impl Plugin for Voice {
     fn tagline(&self) -> &'static str {
         "Type it, pick a voice, and it gets read out loud."
     }
+    fn action(&self) -> &'static str {
+        "Send a voice message"
+    }
 
     fn place(&self, input: &Input, _ctx: &Ctx) -> Result<Placed, &'static str> {
         let text = check_text(input.text("voice_text").as_deref(), MAX_VOICE_CHARS, true)?;

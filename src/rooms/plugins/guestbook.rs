@@ -22,6 +22,9 @@ impl Plugin for Guestbook {
     fn tagline(&self) -> &'static str {
         "Everyone with the link writes one line. Perfect for birthdays."
     }
+    fn action(&self) -> &'static str {
+        "Collect messages"
+    }
 
     fn place(&self, input: &Input, _ctx: &Ctx) -> Result<Placed, &'static str> {
         let title = check_text(input.text("title").as_deref(), MAX_TITLE_CHARS, true)?;

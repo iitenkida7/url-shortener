@@ -22,6 +22,9 @@ impl Plugin for Letter {
     fn tagline(&self) -> &'static str {
         "Leave a message only people with the link can read."
     }
+    fn action(&self) -> &'static str {
+        "Write a letter"
+    }
 
     fn place(&self, input: &Input, _ctx: &Ctx) -> Result<Placed, &'static str> {
         let body = check_text(input.text("body").as_deref(), MAX_TEXT_CHARS, true)?;

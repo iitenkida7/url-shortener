@@ -30,6 +30,8 @@ pub const REPORTS_TO_HIDE: u64 = 3;
 const RESERVED: &[&str] = &[
     "shorten",
     "go",
+    "new",
+    "og.png",
     "up",
     "robots.txt",
     "favicon.ico",

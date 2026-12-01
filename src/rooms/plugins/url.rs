@@ -20,6 +20,9 @@ impl Plugin for Url {
     fn tagline(&self) -> &'static str {
         "A short link with the name you chose."
     }
+    fn action(&self) -> &'static str {
+        "Make a short link"
+    }
 
     fn place(&self, input: &Input, ctx: &Ctx) -> Result<Placed, &'static str> {
         let (url, host) = abuse::check_url(
