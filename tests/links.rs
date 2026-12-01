@@ -243,3 +243,20 @@ async fn qr_codes_are_svg(app: Application) -> laravel::Result<()> {
         .assert_see("<svg");
     Ok(())
 }
+
+#[laravel::test]
+async fn pages_send_security_headers(app: Application) -> laravel::Result<()> {
+    app.get("/")
+        .await
+        .assert_header_contains("content-security-policy", "frame-ancestors 'none'")
+        .assert_header("referrer-policy", "strict-origin-when-cross-origin")
+        .assert_header_present("permissions-policy")
+        .assert_header("x-content-type-options", "nosniff");
+
+    // 転送時は行き先に参照元を渡す（ハンドラの指定を優先）。
+    link("hdr001", "https://example.com/").await?;
+    app.get("/hdr001")
+        .await
+        .assert_header("referrer-policy", "unsafe-url");
+    Ok(())
+}

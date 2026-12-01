@@ -1,0 +1,18 @@
+{% extends "layouts.app" %}
+{% block meta %}<meta name="robots" content="noindex">{% endblock %}
+{% block styles %}
+  .message { max-width: 560px; margin: 64px auto 0; padding: 40px 28px; text-align: center; }
+  .message .code { font-family: var(--mono); font-size: 56px; font-weight: 850; letter-spacing: -.04em; color: var(--accent); line-height: 1; }
+  .message h1 { font-size: 22px; letter-spacing: -.02em; margin: 14px 0 8px; text-wrap: balance; }
+  .message p { color: var(--ink-2); margin: 0 0 22px; }
+{% endblock %}
+{% block content %}
+<div class="wrap">
+  <div class="message card">
+    <div class="code">{% block code %}{% endblock %}</div>
+    <h1>{% block heading %}{% endblock %}</h1>
+    <p>{% block body %}{% endblock %}</p>
+    <a class="btn btn-primary" href="/">{% block action %}トップへ戻る{% endblock %}</a>
+  </div>
+</div>
+{% endblock %}

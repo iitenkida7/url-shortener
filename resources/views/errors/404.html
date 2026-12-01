@@ -1,19 +1,6 @@
-{% extends "layouts.app" %}
+{% extends "errors.layout" %}
 {% block title %}ページが見つかりません — {{ host }}{% endblock %}
-{% block meta %}<meta name="robots" content="noindex">{% endblock %}
-{% block styles %}
-  .message { max-width: 560px; margin: 64px auto 0; padding: 40px 28px; text-align: center; }
-  .message .code { font-family: var(--mono); font-size: 56px; font-weight: 850; letter-spacing: -.04em; color: var(--accent); line-height: 1; }
-  .message h1 { font-size: 22px; letter-spacing: -.02em; margin: 14px 0 8px; }
-  .message p { color: var(--ink-2); margin: 0 0 22px; }
-{% endblock %}
-{% block content %}
-<div class="wrap">
-  <div class="message card">
-    <div class="code">404</div>
-    <h1>この短縮URLは見つかりません</h1>
-    <p>URLが間違っているか、存在しないリンクです。大文字・小文字も区別されます。</p>
-    <a class="btn btn-primary" href="/">短縮URLを作る</a>
-  </div>
-</div>
-{% endblock %}
+{% block code %}404{% endblock %}
+{% block heading %}この短縮URLは見つかりません{% endblock %}
+{% block body %}URLが間違っているか、存在しないリンクです。大文字・小文字も区別されます。{% endblock %}
+{% block action %}短縮URLを作る{% endblock %}

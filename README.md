@@ -19,6 +19,8 @@
 | 集計の汚染防止 | bot / プレビュー取得は集計から除外、同じ訪問者の連打（1 分 3 回超）は数えない |
 | プライバシー | IP は保存しない（`APP_KEY` をソルトにした不可逆ハッシュのみ） |
 | 停止 | `links:block` コマンドで即停止（410 を返す） |
+| ヘッダー | CSP・Referrer-Policy・Permissions-Policy、本番は HSTS（`http/middleware.rs`） |
+| データ整理 | bot のクリック記録は 14 日で自動削除（サーバー内の tick、6 時間ごと） |
 
 ## ローカル開発
 
@@ -107,10 +109,11 @@ src/
     resources.rs          ビューに渡す形
   models/                 Link / Click（#[model]）
   console/links.rs        #[command] 関数（links:block / unblock / recent、自動で登録）
-  support/                abuse（乱用対策）/ analytics（UA 判定・集計）/ format（ビュー用フィルター）
+  http/middleware.rs      セキュリティヘッダー（#[middleware]）
+  support/                abuse（乱用対策）/ analytics（UA 判定・集計）/ format（ビュー用フィルター）/ maintenance（定期整理）
   testing.rs              テスト用アプリ（#[laravel::test] が使う。インメモリ SQLite + refresh_database）
 database/migrations/      マイグレーション
-resources/views/          MiniJinja テンプレート（LP・解析・410・404）
+resources/views/          MiniJinja テンプレート（LP・解析・410、errors/ に 404・419・429・4xx・5xx）
 tests/                    HTTP・コンソールの機能テスト
 ```
 

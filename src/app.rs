@@ -2,6 +2,7 @@
 
 use laravel::Application;
 use laravel::foundation::ApplicationBuilder;
+use laravel::time::ToSpan;
 
 use crate::config::Shortener;
 use crate::routes;
@@ -22,6 +23,18 @@ pub fn configure() -> ApplicationBuilder {
                 hosts.push(own);
             }
             middleware.trust_hosts(hosts);
+            middleware.web(|web| {
+                web.append(crate::http::middleware::security_headers);
+            });
+        })
+        .with_ticks(|ticks, _| {
+            ticks
+                .every(6.hours(), || async {
+                    crate::support::maintenance::prune_bot_clicks()
+                        .await
+                        .map(|_| ())
+                })
+                .name("prune-bot-clicks");
         })
         .with_views(|views, config| {
             let settings = config.get::<Shortener>().cloned().unwrap_or_default();

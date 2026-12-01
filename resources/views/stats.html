@@ -31,7 +31,7 @@
   .short { display: block; font-family: var(--mono); font-weight: 800; font-size: clamp(26px, 5vw, 42px); letter-spacing: -.02em; line-height: 1.15; text-decoration: none; color: var(--ink); word-break: break-all; }
   .short .plus { color: var(--warm); }
   .dest { margin-top: 10px; display: flex; gap: 10px; align-items: center; min-width: 0; font-size: 14px; color: var(--muted); }
-  .dest img { width: 16px; height: 16px; border-radius: 4px; flex: none; }
+  .dest .avatar { width: 22px; height: 22px; border-radius: 6px; flex: none; display: grid; place-items: center; font-size: 12px; font-weight: 800; background: var(--accent-soft); color: var(--accent); }
   .dest a { color: var(--ink-2); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .dest a:hover { text-decoration: underline; }
   .meta-line { margin-top: 6px; font-size: 13px; color: var(--muted); }
@@ -132,7 +132,7 @@
       </span>
       <a class="short" href="{{ link.short_url }}" target="_blank" rel="noopener">{{ link.short_url | replace("https://", "") | replace("http://", "") }}<span class="plus">+</span></a>
       <div class="dest">
-        <img src="https://www.google.com/s2/favicons?domain={{ link.host | urlencode }}&sz=32" alt="" loading="lazy" referrerpolicy="no-referrer">
+        <span class="avatar" aria-hidden="true">{{ link.host | replace("www.", "") | first | upper }}</span>
         <span>→</span>
         <a href="{{ link.url }}" target="_blank" rel="noopener nofollow" title="{{ link.url }}">{{ link.url }}</a>
       </div>
