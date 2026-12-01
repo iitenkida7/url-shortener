@@ -4,9 +4,10 @@ use laravel::axum::http::HeaderValue;
 use laravel::axum::http::header::{self, HeaderName};
 use laravel::http::{Next, Request, Response, middleware};
 
-/// Turnstile（任意）以外の外部リソースを読まない前提のポリシー。
+/// 外部から読むのは CDN（Tailwind・htmx、SRI つき）と Turnstile（任意）だけ。
+/// htmx の eval 系機能は無効化しているので `unsafe-eval` は許可しない。
 const CONTENT_SECURITY_POLICY: &str = "default-src 'self'; \
-    script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com; \
+    script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://challenges.cloudflare.com; \
     style-src 'self' 'unsafe-inline'; \
     img-src 'self' data:; \
     frame-src https://challenges.cloudflare.com; \

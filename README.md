@@ -9,6 +9,15 @@
 
 旧 [clk.jp](https://github.com/iitenkida7/clk.jp)（Laravel/PHP）の作り直し。
 
+## フロントエンド
+
+Rust 以外のビルドはしない方針なので、CDN（jsDelivr・バージョン固定・SRI つき）から読み込む。
+
+- **Tailwind CSS v4**（`@tailwindcss/browser`）— デザイントークンは `layouts/app.html` の `@theme`、ダークモードは同じ変数の上書き。`.btn` `.card` などは `@layer components`
+- **htmx 2** — 短縮フォームは `#generator` だけを差し替える（JS 無効時は通常の POST で同じ動き）。`allowEval: false` にして CSP に `unsafe-eval` を入れない
+
+ブラウザ版 Tailwind はコンソールに「本番非推奨」の警告を出す。気になるようになったら Tailwind CLI のスタンドアロンバイナリで CSS を事前生成する形に置き換える。
+
 ## 乱用対策
 
 | 対策 | 内容 |
