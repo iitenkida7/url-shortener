@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{% block title %}{{ __(":host — Put anything after the slash", host=host) }}{% endblock %}</title>
   <meta name="description" content="{% block description %}{{ __("Make a URL with any word you like and put a letter, voice message, poll, message board or link in it. First come, first served.") }}{% endblock %}">
-  <meta name="theme-color" content="#e4e4e7">
+  <meta name="theme-color" content="#ffffff">
   <meta name="color-scheme" content="light">
   {# シェアされたときの見え方。ページごとに og_* ブロックで上書きする。画像は /og.png と /{code}/og.png。 #}
   <meta property="og:site_name" content="{{ host }}">
@@ -35,10 +35,11 @@
           integrity="sha384-Akqfrbj/HpNVo8k11SXBb6TlBWmXXlYQrCSqEWmyKJe+hDm3Z/B2WVG4smwBkRVm" crossorigin="anonymous"></script>
 
   <style type="text/tailwindcss">
-    /* デザイントークン：落ち着いたグレーの地に白い面。色は文字とボタンだけ。ライトのみ。 */
+    /* デザイントークン：白い地。入力欄だけ薄いグレーで面を持たせる。色は文字とボタンだけ。ライトのみ。 */
     @theme {
-      --color-paper: #e4e4e7;
+      --color-paper: #ffffff;
       --color-surface: #ffffff;
+      --color-field: #f1f1f4;
       --color-ink: #3a1d48;
       --color-ink-2: #6a4c78;
       --color-muted: #a089aa;
@@ -91,7 +92,7 @@
       .pill { @apply inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1 text-xs font-bold text-accent; }
       .sticker { @apply inline-grid place-items-center rounded-2xl bg-surface text-2xl; }
       .field {
-        @apply block w-full rounded-2xl border-2 border-line bg-white px-4 py-3 text-[17px] text-[#3a1d48] outline-none
+        @apply block w-full rounded-2xl border-2 border-transparent bg-field px-4 py-3 text-[17px] text-[#3a1d48] outline-none
                placeholder:text-[#b9a3c2] focus:border-accent focus:ring-4 focus:ring-accent/20;
       }
       .label { @apply mb-1.5 block text-[13px] font-bold text-ink-2; }
