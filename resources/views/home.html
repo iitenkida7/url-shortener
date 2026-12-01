@@ -1,8 +1,8 @@
 {% extends "layouts.app" %}
 
 {% block meta %}
-  <meta property="og:title" content="{{ __(":host — Shorten long links. See every click.", host=host) }}">
-  <meta property="og:description" content="{{ __("Free, no sign-up short links. Add “+” to see the analytics — anyone can.") }}">
+  <meta property="og:title" content="{{ __(":host — Put anything after the slash", host=host) }}">
+  <meta property="og:description" content="{{ __("Make a URL with any word you like and put a letter, voice message, poll, message board or link in it. First come, first served.") }}">
   <link rel="canonical" href="{{ app_url }}/">
   {% if turnstile_site_key %}<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>{% endif %}
 {% endblock %}
@@ -11,22 +11,105 @@
 {% macro icon_copy() %}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg>{% endmacro %}
 
 {% block content %}
-<section class="relative pt-6 pb-4 text-center sm:pt-14 sm:pb-10">
-  <div class="pointer-events-none absolute inset-x-0 -top-32 -z-10 h-[520px]" aria-hidden="true"
-       style="background: radial-gradient(600px 260px at 50% 0%, color-mix(in srgb, var(--color-accent) 16%, transparent), transparent 70%), radial-gradient(420px 200px at 80% 30%, color-mix(in srgb, var(--color-warm) 10%, transparent), transparent 70%);"></div>
-  <div class="wrap">
-    <span class="pill">{{ __("Free · No sign-up") }}</span>
-    <h1 class="mx-auto mt-[18px] mb-3.5 max-w-[14em] text-[clamp(30px,8.2vw,64px)] leading-[1.12] font-black tracking-[-.035em] text-balance [word-break:keep-all]">
-      {{ __("Shorten long links.") }}<br><span class="text-accent">{{ __("See every click.") }}</span>
+{# ───────── ヒーロー：clk.jp/[好きな言葉] ───────── #}
+<section class="relative overflow-hidden pt-4 pb-8 text-center sm:pt-12 sm:pb-12" id="rooms">
+  {% for s, pos in [["🎀", "top:6%; left:6%"], ["💌", "top:14%; right:7%"], ["🫧", "top:52%; left:3%"], ["🍓", "top:60%; right:4%"], ["⭐", "top:2%; left:46%"]] %}
+    <span class="sticker absolute hidden size-14 text-3xl sm:grid" style="{{ pos }}; --r: {{ [-10, 8, -4, 12, -6][loop.index0] }}deg; animation: floaty {{ 3 + loop.index0 % 3 }}s ease-in-out infinite" aria-hidden="true">{{ s }}</span>
+  {% endfor %}
+  <div class="wrap relative">
+    <span class="pill">✦ {{ __("First come, first served") }}</span>
+    <h1 class="mx-auto mt-4 max-w-[13em] text-[clamp(32px,8.6vw,68px)] leading-[1.12] font-black tracking-[-.03em] text-balance [word-break:keep-all]">
+      {{ __("Put anything") }}<br><span class="bg-linear-to-r from-accent via-[#ff7ab8] to-lavender bg-clip-text text-transparent">{{ __("after the slash.") }}</span>
     </h1>
-    <p class="mx-auto max-w-[34em] text-[clamp(15px,2.2vw,18px)] text-pretty text-ink-2 [word-break:auto-phrase]">
-      {{ __("Paste a link and hit the button. Add :plus to the end of your short link to see clicks and referrers — any time, for anyone.", plus='<code class="rounded-md bg-accent-soft px-1.5 py-px font-mono font-bold text-accent">+</code>') | safe }}
+    <p class="mx-auto mt-4 max-w-[30em] text-[clamp(15px,2.4vw,18px)] text-pretty text-ink-2 [word-break:auto-phrase]">
+      {{ __("Make a URL with any word you like. The first person to open it owns the room and can put a letter, voice message, poll or link inside — locked forever.") }}
     </p>
 
+    <form class="mx-auto mt-7 max-w-[620px]" method="get" action="/go" autocomplete="off">
+      <label class="sr-only" for="code">{{ __("Room name") }}</label>
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-2 sm:rounded-full sm:border-2 sm:border-line sm:bg-white sm:p-2 sm:shadow-[var(--shadow-card)] sm:focus-within:border-accent sm:focus-within:ring-4 sm:focus-within:ring-accent/20">
+        <div class="flex h-16 min-w-0 flex-1 items-center rounded-full border-2 border-line bg-white pl-5 shadow-[var(--shadow-card)] focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/20 sm:h-12 sm:border-0 sm:shadow-none sm:focus-within:ring-0">
+          <span class="shrink-0 text-[18px] font-black text-[#b9a3c2]">clk.jp/</span>
+          <input id="code" name="code" required maxlength="32" placeholder="{{ __("any word") }}" spellcheck="false" autocapitalize="off" autocorrect="off" enterkeyhint="go"
+                 class="h-full min-w-0 flex-1 bg-transparent pr-4 text-[19px] font-black text-[#3a1d48] outline-none placeholder:font-bold placeholder:text-[#d4c2da]">
+        </div>
+        <button class="btn btn-primary h-14 w-full px-7 text-[17px] sm:h-12 sm:w-auto" type="submit">{{ __("Open the room") }} 👀</button>
+      </div>
+    </form>
+    <div class="mx-auto mt-4 flex max-w-[620px] flex-wrap justify-center gap-2 text-[13px]">
+      <span class="text-muted">{{ __("Ideas:") }}</span>
+      {% set ideas = ["ゆいの誕プレ", "3年B組の寄せ書き", "秘密の手紙", "どっちのリップ", "推しの生誕祭"] if locale == "ja" else ["yui-birthday", "class-of-2026", "secret-letter", "which-lip", "my-crush-quiz"] %}
+      {% for idea in ideas %}
+        <button class="rounded-full border-2 border-dashed border-line bg-surface/70 px-3 py-0.5 font-bold text-ink-2 hover:border-accent hover:text-accent" type="button" data-fill="{{ idea }}">/{{ idea }}</button>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+{# ───────── 置けるもの ───────── #}
+<section class="pt-6 sm:pt-10">
+  <div class="wrap">
+    <div class="mx-auto mb-7 max-w-[36em] text-center">
+      <div class="eyebrow">{{ __("What you can put inside") }}</div>
+      <h2 class="mt-2 text-[clamp(24px,4vw,36px)] leading-tight font-black tracking-tight text-balance [word-break:keep-all]">{{ __("One room, one thing. Choose wisely.") }}</h2>
+    </div>
+    <div class="grid grid-cols-2 gap-3 md:grid-cols-3">
+      {% for p in catalog %}
+        <div class="card p-4 sm:p-5">
+          <span class="sticker size-12 text-[26px]" style="transform: rotate({{ [-6, 5, -3, 6, -5, 4, -4, 3][loop.index0 % 8] }}deg)">{{ p.icon }}</span>
+          <h3 class="mt-3 text-[16px] font-black">{{ __(p.name) }}</h3>
+          <p class="mt-1 text-[13px] leading-snug text-pretty text-muted">{{ __(p.tagline) }}</p>
+        </div>
+      {% endfor %}
+    </div>
+    <div class="mt-4 grid gap-2 rounded-[var(--radius-card)] bg-lavender-soft/70 p-4 sm:grid-cols-3 sm:p-5">
+      <p class="sm:col-span-3 text-sm font-black text-ink-2">🎁 {{ __("Add a twist to how it opens") }}</p>
+      {% for icon, name, desc in [["⏳", "Time capsule", "Can't be opened until the date you pick."], ["💣", "One-time only", "Only the first person to open it can see it."], ["🔐", "Password", "Only people who answer your riddle get in."]] %}
+        <div class="flex items-start gap-3 rounded-2xl bg-surface px-4 py-3">
+          <span class="text-2xl">{{ icon }}</span>
+          <span><span class="block text-sm font-black">{{ __(name) }}</span><span class="block text-xs text-muted">{{ __(desc) }}</span></span>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+{# ───────── 使い方 ───────── #}
+<section class="pt-14 sm:pt-20">
+  <div class="wrap">
+    <div class="mx-auto mb-7 max-w-[36em] text-center">
+      <div class="eyebrow">{{ __("How it works") }}</div>
+      <h2 class="mt-2 text-[clamp(24px,4vw,36px)] leading-tight font-black tracking-tight">{{ __("Three steps.") }}</h2>
+    </div>
+    <ol class="grid gap-3 md:grid-cols-3 md:gap-4">
+      {% for step in [
+        ["🔤", "Pick a word", "Type anything after clk.jp/ — Japanese works too. If nobody has opened it yet, it's yours."],
+        ["🔒", "Put something inside", "Choose a letter, voice, poll, board or link. Once you place it, it's locked forever."],
+        ["📮", "Send the link", "Share it with your bestie, your class, or your crush. Only people with the link can see it."],
+      ] %}
+        <li class="card flex items-start gap-4 p-5 md:block md:p-6">
+          <span class="sticker size-12 shrink-0 text-2xl md:mb-3">{{ step[0] }}</span>
+          <div class="min-w-0">
+            <h3 class="mb-1 text-[17px] font-black"><span class="mr-1 text-accent">{{ loop.index }}.</span>{{ __(step[1]) }}</h3>
+            <p class="text-sm text-pretty text-ink-2">{{ __(step[2]) }}</p>
+          </div>
+        </li>
+      {% endfor %}
+    </ol>
+  </div>
+</section>
+
+{# ───────── ふつうの短縮 URL ───────── #}
+<section class="pt-14 sm:pt-20" id="shorten">
+  <div class="wrap">
+    <div class="card relative overflow-hidden px-5 py-8 text-center sm:px-10 sm:py-10">
+      <div class="eyebrow">{{ __("Classic mode") }}</div>
+      <h2 class="mt-2 text-[clamp(24px,4vw,34px)] leading-tight font-black tracking-tight">{{ __("Shorten long links.") }} <span class="text-accent">{{ __("See every click.") }}</span></h2>
+      <p class="mx-auto mt-2 max-w-[32em] text-sm text-pretty text-ink-2">{{ __("Paste a link and hit the button. Add :plus to the end of your short link to see clicks and referrers — any time, for anyone.", plus='<code class="rounded-md bg-accent-soft px-1.5 py-px font-mono font-bold text-accent">+</code>') | safe }}</p>
     {# htmx：送信すると #generator だけを差し替える。JS が無効でも通常の POST で動く。 #}
-    <div id="generator" class="mx-auto mt-7 max-w-[720px] text-left sm:mt-9">
-      <form class="sm:flex sm:items-center sm:gap-2 sm:rounded-2xl sm:border sm:border-line sm:bg-white sm:p-2 sm:shadow-[var(--shadow-card)]
-                   sm:focus-within:border-accent sm:focus-within:ring-4 sm:focus-within:ring-accent/25"
+    <div id="generator" class="mx-auto mt-6 max-w-[680px] text-left">
+      <form class="sm:flex sm:items-center sm:gap-2 sm:rounded-full sm:border-2 sm:border-line sm:bg-white sm:p-2 sm:shadow-[var(--shadow-card)]
+                   sm:focus-within:border-accent sm:focus-within:ring-4 sm:focus-within:ring-accent/20"
             method="post" action="/shorten" autocomplete="off"
             hx-post="/shorten" hx-target="#generator" hx-select="#generator" hx-swap="outerHTML" hx-disabled-elt="find button">
         {{ csrf_field() }}
@@ -36,15 +119,15 @@
         <div class="flex flex-col gap-3 sm:flex-1 sm:flex-row sm:items-center sm:gap-2">
           <label class="sr-only" for="url">{{ __("URL to shorten") }}</label>
           <div class="relative min-w-0 flex-1">
-            <svg class="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-[#8a8f99]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M9.5 14.5a3.5 3.5 0 0 1 0-5l2.5-2.5a3.5 3.5 0 0 1 5 5l-1.2 1.2M14.5 9.5a3.5 3.5 0 0 1 0 5L12 17a3.5 3.5 0 0 1-5-5l1.2-1.2"/></svg>
+            <svg class="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-[#b9a3c2]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M9.5 14.5a3.5 3.5 0 0 1 0-5l2.5-2.5a3.5 3.5 0 0 1 5 5l-1.2 1.2M14.5 9.5a3.5 3.5 0 0 1 0 5L12 17a3.5 3.5 0 0 1-5-5l1.2-1.2"/></svg>
           <input id="url" type="text" name="url" inputmode="url" value="{{ old('url') }}" placeholder="{{ __("Paste a long URL") }}"
-                 required maxlength="2048" spellcheck="false" autocapitalize="off" autocorrect="off" enterkeyhint="go" {% if not created %}autofocus{% endif %}
+                 required maxlength="2048" spellcheck="false" autocapitalize="off" autocorrect="off" enterkeyhint="go" 
                  {# 入力欄はダークモードでも白（入力する場所だと一目で分かるように）。iOS がズームしないよう 16px 以上。 #}
-                 class="block h-14 w-full rounded-2xl border border-line bg-white pr-4 pl-12 text-[17px] text-[#14161c] shadow-[var(--shadow-card)] outline-none
-                        placeholder:text-[#8a8f99] focus:border-accent focus:ring-4 focus:ring-accent/25
-                        sm:h-14 sm:rounded-xl sm:border-0 sm:shadow-none sm:focus:ring-0">
+                 class="block h-14 w-full rounded-full border-2 border-line bg-white pr-4 pl-12 text-[17px] text-[#3a1d48] shadow-[var(--shadow-card)] outline-none
+                        placeholder:text-[#b9a3c2] focus:border-accent focus:ring-4 focus:ring-accent/20
+                        sm:h-12 sm:border-0 sm:shadow-none sm:focus:ring-0">
           </div>
-          <button class="btn btn-primary h-14 w-full rounded-2xl px-7 text-[17px] sm:h-14 sm:w-auto sm:rounded-xl" type="submit">
+          <button class="btn btn-primary h-14 w-full px-7 text-[17px] sm:h-12 sm:w-auto" type="submit">
             <svg class="htmx-indicator animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9" stroke-linecap="round"/></svg>
             {{ __("Shorten") }}
           </button>
@@ -99,138 +182,58 @@
         </div>
       {% endif %}
     </div>
-
-    <p class="mx-auto mt-4 max-w-[40em] text-[12.5px] text-pretty text-muted sm:text-[13px]">{{ __("By creating a link you agree to the :terms. Abusive links will be disabled.", terms='<a class="text-muted" href="#faq">' ~ __("usage notes") ~ '</a>') | safe }}</p>
+    </div>
   </div>
 </section>
 
-<section class="pt-14 sm:pt-[72px]" id="features">
+{# ───────── FAQ ───────── #}
+<section class="pt-14 sm:pt-20" id="faq">
   <div class="wrap">
-    <div class="mx-auto mb-7 max-w-[36em] text-center sm:mb-9">
-      <div class="eyebrow">{{ __("Features") }}</div>
-      <h2 class="mt-2.5 mb-2.5 text-[clamp(26px,4vw,38px)] leading-tight font-bold tracking-[-.03em] text-balance [word-break:keep-all]">{{ __("Simple, yet insightful.") }}</h2>
-      <p class="text-ink-2">{{ __("No account, no setup. All you need is a URL.") }}</p>
-    </div>
-    <div class="grid gap-3 md:grid-cols-3 md:gap-4">
-      {% for f in [
-        {"title": "Ready in seconds", "body": "Paste a URL and hit “Shorten”. You get a 6-character short link and a QR code right away.", "icon": "M13 3L4 14h7l-1 7 9-11h-7l1-7z"},
-        {"title": "Analytics with a “+”", "body": "Just add + to the end of a short link to see daily clicks, hours, referrers and devices as charts — anyone can.", "icon": "M4 20V10M10 20V4M16 20v-7M22 20H2"},
-        {"title": "Built to be safe", "body": "Bot clicks and repeated clicks aren’t counted. IP addresses are never stored, and links to other shorteners or unsafe destinations are blocked.", "icon": "M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3zM8.5 12l2.5 2.5 4.5-5"},
-      ] %}
-        <div class="card flex gap-4 p-5 md:block md:p-[26px]">
-          <div class="grid size-11 flex-none place-items-center rounded-xl bg-accent-soft text-accent md:mb-4">
-            <svg class="size-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="{{ f.icon }}"/></svg>
-          </div>
-          <div class="min-w-0">
-            <h3 class="mb-1 text-[17px] font-bold tracking-tight md:mb-1.5 md:text-lg">{{ __(f.title) }}</h3>
-            <p class="text-[14.5px] text-pretty text-ink-2">{{ __(f.body) }}</p>
-          </div>
-        </div>
-      {% endfor %}
-    </div>
-  </div>
-</section>
-
-<section class="pt-14 sm:pt-[72px]" id="analytics">
-  <div class="wrap grid items-center gap-7 md:grid-cols-[1fr_1.25fr]">
-    <div>
-      <div class="eyebrow">{{ __("Analytics") }}</div>
-      <h3 class="mt-2 mb-3 text-2xl leading-snug font-bold tracking-tight">{{ __("Where, when and how<br>your shared links get read.") | safe }}</h3>
-      <p class="mb-4 text-ink-2">{{ __("Analytics live on the page with “+” at the end of your short link. Share it as is with your team or clients.") }}</p>
-      <span class="card inline-flex items-center gap-0.5 px-4 py-2.5 font-mono text-lg shadow-none">{{ host }}/aB3xYz<b class="text-[22px] leading-none text-warm">+</b></span>
-      <ul class="mt-[18px] grid gap-2 text-[14.5px] text-ink-2">
-        {% for item in ["Daily clicks and unique visitors for the last 30 days", "The hours people click", "Referrers (X, LINE, search and more)", "Mobile / desktop, browser, OS and language"] %}
-          <li class="flex items-center gap-2.5"><span class="size-1.5 flex-none rounded-full bg-accent"></span>{{ __(item) }}</li>
-        {% endfor %}
-      </ul>
-    </div>
-    <div class="card relative overflow-hidden p-[22px]" aria-hidden="true">
-      <div class="mb-3.5 flex items-baseline justify-between">
-        <div><div class="text-xs text-muted">{{ __("Total clicks") }}</div><div class="text-3xl font-extrabold tracking-tight tabular-nums">12,480</div></div>
-        <div class="text-xs font-bold text-good">{{ __("▲ 18% last 7 days") }}</div>
-      </div>
-      <div class="flex h-[120px] items-end gap-1 border-b border-line">
-        {% for h in [22, 30, 26, 41, 38, 35, 52, 48, 44, 60, 57, 49, 66, 72, 61, 58, 70, 84, 78, 69, 75, 90, 82, 76, 88, 100, 92, 85, 80, 94] %}
-          <span class="flex-1 rounded-t {{ 'bg-accent' if loop.last else 'bg-accent-2' }}" style="height: {{ h }}%"></span>
-        {% endfor %}
-      </div>
-      <div class="mt-4 grid gap-2.5">
-        {% for row in [["x.com", 100, 41], ["LINE", 68, 28], ["google", 36, 15], ["Direct / app", 29, 12]] %}
-          <div class="grid grid-cols-[96px_1fr_40px] items-center gap-2.5 text-[12.5px] text-ink-2">
-            <span class="truncate">{{ __(row[0]) }}</span><i class="block h-2 rounded bg-accent" style="width: {{ row[1] }}%"></i><em class="text-right not-italic text-muted tabular-nums">{{ row[2] }}%</em>
-          </div>
-        {% endfor %}
-      </div>
-    </div>
-  </div>
-</section>
-
-<section class="pt-14 sm:pt-[72px]">
-  <div class="wrap">
-    <div class="mx-auto mb-7 max-w-[36em] text-center sm:mb-9">
-      <div class="eyebrow">{{ __("How it works") }}</div>
-      <h2 class="mt-2.5 text-[clamp(26px,4vw,38px)] leading-tight font-bold tracking-[-.03em]">{{ __("Three steps.") }}</h2>
-    </div>
-    <ol class="grid gap-3 md:grid-cols-3 md:gap-4">
-      {% for step in [
-        ["Paste a URL", "Paste the page you want to shorten into the box above. You can leave out https://."],
-        ["Share the short link", "Copy the link or save the QR code, then share it on social media or in print."],
-        ["Check results with “+”", "Open the page with + at the end to see how clicks and referrers change over time."],
-      ] %}
-        <li class="card flex items-start gap-4 p-5 md:block md:p-6">
-          <span class="grid size-7 flex-none place-items-center rounded-lg bg-ink font-mono text-[13px] font-extrabold text-paper md:mb-3.5">{{ loop.index }}</span>
-          <div class="min-w-0">
-            <h3 class="mb-1 text-[17px] font-bold">{{ __(step[0]) }}</h3>
-            <p class="text-sm text-pretty text-ink-2">{{ __(step[1]) }}</p>
-          </div>
-        </li>
-      {% endfor %}
-    </ol>
-  </div>
-</section>
-
-<section class="pt-14 sm:pt-[72px]" id="faq">
-  <div class="wrap">
-    <div class="mx-auto mb-7 max-w-[36em] text-center sm:mb-9">
+    <div class="mx-auto mb-7 max-w-[36em] text-center">
       <div class="eyebrow">{{ __("FAQ") }}</div>
-      <h2 class="mt-2.5 text-[clamp(26px,4vw,38px)] leading-tight font-bold tracking-[-.03em]">{{ __("Frequently asked questions") }}</h2>
+      <h2 class="mt-2 text-[clamp(24px,4vw,36px)] leading-tight font-black tracking-tight">{{ __("Frequently asked questions") }}</h2>
     </div>
     <div class="mx-auto max-w-[760px]">
       {% for qa in [
-        ["Is it really free with no sign-up?", "Yes. No account or login is needed. To prevent abuse, there is a limit on how many links you can create per minute and per day."],
-        ["Who can see the analytics?", "Anyone who knows the short link can open its analytics page by adding “+”. The page shows the destination URL too, so don’t shorten URLs that contain private information."],
+        ["Is it really free with no sign-up?", "Yes. No account or login. Your browser remembers which rooms are yours, so use the same browser to manage them."],
+        ["Who owns a room?", "The first person to open clk.jp/your-word in a browser. They have 24 hours to put something inside; if they don't, the next person to open it gets the room."],
+        ["Can I change or delete what I placed?", "No — once it's placed, the room is locked forever. That's the point. Think before you lock it 🔒"],
+        ["Who can see my room?", "Anyone who knows the URL. Rooms aren't listed anywhere, but don't put anything you'd hate to see screenshotted."],
+        ["What if someone posts something mean?", "Tap “Report this room”. When several people report a room it's hidden automatically, and we take down rooms that break the rules."],
         ["Which clicks are counted?", "Only clicks by people. Bots such as search engines and social previews, and rapid repeat clicks by the same person, are excluded. IP addresses are never stored — they’re turned into an irreversible hash used only to count unique visitors."],
-        ["Do links expire? Can I delete one?", "Links don’t expire. Since there are no accounts, links can’t be edited or deleted by users. We disable links that cause problems."],
-        ["Are there URLs I can’t shorten?", "Non-http(s) URLs, links on other shorteners, internal addresses such as private networks, and URLs containing a username or password can’t be shortened. Phishing, malware, spam and other abuse are prohibited and will be disabled."],
       ] %}
-        <details class="group border-b border-line py-1" {% if loop.first %}open{% endif %}>
-          <summary class="flex cursor-pointer list-none justify-between gap-4 px-1 py-4 font-bold [&::-webkit-details-marker]:hidden">
+        <details class="group border-b-2 border-dashed border-line py-1" {% if loop.first %}open{% endif %}>
+          <summary class="flex cursor-pointer list-none justify-between gap-4 px-1 py-4 font-black [&::-webkit-details-marker]:hidden">
             {{ __(qa[0]) }}
-            <span class="font-mono text-xl leading-none text-muted transition-transform group-open:rotate-45" aria-hidden="true">+</span>
+            <span class="text-xl leading-none text-accent transition-transform group-open:rotate-45" aria-hidden="true">+</span>
           </summary>
           <p class="mx-1 mb-[18px] text-[15px] text-ink-2">{{ __(qa[1]) }}</p>
         </details>
       {% endfor %}
     </div>
 
-    <div class="card mt-14 border-ink bg-ink px-6 py-9 text-center text-paper sm:mt-[72px] sm:px-7 sm:py-10">
-      <h2 class="mb-2 text-[clamp(22px,3.6vw,30px)] font-bold tracking-tight">{{ __("Try it now") }}</h2>
-      <p class="mb-5 opacity-75">{{ __("Just paste a URL. It takes seconds.") }}</p>
-      <a class="btn border-paper bg-paper text-ink" href="#url">{{ __("Enter a URL ↑") }}</a>
+    <div class="card relative mt-14 overflow-hidden border-0 bg-linear-to-br from-accent to-lavender px-6 py-10 text-center text-white sm:mt-20">
+      <span class="absolute top-4 left-6 text-2xl opacity-80" aria-hidden="true">✦</span>
+      <span class="absolute right-8 bottom-6 text-xl opacity-70" aria-hidden="true">✦</span>
+      <h2 class="text-[clamp(22px,3.6vw,32px)] font-black tracking-tight">{{ __("Which word will you take?") }}</h2>
+      <p class="mt-1 mb-5 font-bold opacity-90">{{ __("Someone else might grab it first 👀") }}</p>
+      <a class="btn border-white bg-white text-accent" href="#rooms">{{ __("Find a room ↑") }}</a>
     </div>
   </div>
 </section>
 {% endblock %}
 
-{% block styles %}
-  <style type="text/tailwindcss">
-    @keyframes pop { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
-  </style>
-{% endblock %}
-
 {% block scripts %}
   <script nonce="{{ csp_nonce() }}">
-    // 結果カードへスクロールし、Turnstile を描き直す（htmx の差し替え後と、通常の POST 後の両方）。
+    // アイデアのチップで入力欄を埋める。
+    document.addEventListener('click', (event) => {
+      const chip = event.target.closest('[data-fill]');
+      if (!chip) return;
+      const input = document.getElementById('code');
+      input.value = chip.dataset.fill;
+      input.focus();
+    });
+    // 短縮 URL の結果カードへスクロールし、Turnstile を描き直す（htmx の差し替え後と、通常の POST 後の両方）。
     function settleGenerator() {
       const result = document.getElementById('result');
       if (result) result.scrollIntoView({ block: 'center', behavior: 'smooth' });

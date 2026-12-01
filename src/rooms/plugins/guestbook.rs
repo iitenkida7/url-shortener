@@ -2,7 +2,7 @@
 
 use serde_json::{Value, json};
 
-use crate::rooms::{Ctx, Input, NewEntry, Placed, Plugin};
+use crate::rooms::{Ctx, EntryCtx, Input, NewEntry, Placed, Plugin};
 use crate::support::rooms::{
     MAX_ENTRY_CHARS, MAX_NAME_CHARS, MAX_TITLE_CHARS, check_stickers, check_text,
 };
@@ -32,7 +32,12 @@ impl Plugin for Guestbook {
         true
     }
 
-    fn entry(&self, _data: &Value, input: &Input) -> Result<NewEntry, &'static str> {
+    fn entry(
+        &self,
+        _data: &Value,
+        input: &Input,
+        _ctx: &EntryCtx,
+    ) -> Result<NewEntry, &'static str> {
         let name = check_text(input.text("entry_name").as_deref(), MAX_NAME_CHARS, false)?;
         let body = check_text(input.text("entry_body").as_deref(), MAX_ENTRY_CHARS, true)?;
         let sticker = check_stickers(&input.list("entry_sticker"))?;

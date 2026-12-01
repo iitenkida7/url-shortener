@@ -87,6 +87,13 @@ impl Placed {
     }
 }
 
+/// 書き込みの検証に使える部屋の状況。
+pub struct EntryCtx {
+    /// `value` ごとの件数（くじの残り枚数など）。
+    pub counts: Vec<i64>,
+    pub entry_count: u64,
+}
+
 /// 訪問者の書き込み（寄せ書きの 1 行、投票など）。
 #[derive(Default)]
 pub struct NewEntry {
@@ -134,19 +141,35 @@ pub trait Plugin: Sync {
     fn entries_public(&self) -> bool {
         true
     }
+    /// 同じ人の 2 回目以降の書き込みを、新しい行ではなく `value` の加算にする（クラッカーの連打など）。
+    fn accumulates(&self) -> bool {
+        false
+    }
     /// 訪問者の書き込みを検証する。
-    fn entry(&self, _data: &Value, _input: &Input) -> Result<NewEntry, &'static str> {
+    fn entry(
+        &self,
+        _data: &Value,
+        _input: &Input,
+        _ctx: &EntryCtx,
+    ) -> Result<NewEntry, &'static str> {
         Err("This room doesn't take entries.")
     }
 }
 
 /// 登録されているプラグイン。並び順がそのまま「置く」画面の並び順になる。
 pub static PLUGINS: &[&dyn Plugin] = &[
-    &plugins::url::Url,
     &plugins::letter::Letter,
+    &plugins::affinity::Affinity,
     &plugins::voice::Voice,
+    &plugins::quiz::Quiz,
     &plugins::guestbook::Guestbook,
     &plugins::poll::Poll,
+    &plugins::lottery::Lottery,
+    &plugins::omikuji::Omikuji,
+    &plugins::cracker::Cracker,
+    &plugins::countdown::Countdown,
+    &plugins::musicbox::MusicBox,
+    &plugins::url::Url,
 ];
 
 pub fn find(id: &str) -> Option<&'static dyn Plugin> {

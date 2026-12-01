@@ -1,0 +1,18 @@
+<label class="block">
+  <span class="label">{{ __("Title (optional)") }}</span>
+  <input class="field" name="f[omikuji_title]" maxlength="40" placeholder="{{ __("e.g. Class 2-B New Year fortunes") }}">
+</label>
+<span class="label mt-4">{{ __("Fortune messages (1–10)") }}</span>
+<div class="grid gap-1.5">
+  {% for i in range(6) %}
+    <input class="field py-2.5 text-[15px]" name="l[fortunes][]" maxlength="60" {% if i == 0 %}required{% endif %} placeholder="{{ [__('e.g. You will see your fave today'), __('e.g. Your bangs will be perfect'), __('e.g. Surprise quiz incoming…')][i] if i < 3 else __('Message :n', n=(i + 1)) }}">
+  {% endfor %}
+</div>
+<fieldset class="mt-4">
+  <legend class="label">{{ __("Luck mix") }}</legend>
+  <div class="grid grid-cols-3 gap-2">
+    {% for v, name in [["normal", "Normal"], ["lucky", "Lucky mode"], ["cursed", "Cursed only 😈"]] %}
+      <label class="cursor-pointer"><input class="peer sr-only" type="radio" name="f[luck]" value="{{ v }}" {% if loop.first %}checked{% endif %}><span class="block rounded-2xl border-2 border-line bg-surface px-2 py-2.5 text-center text-sm font-bold peer-checked:border-accent peer-checked:bg-accent-soft">{{ __(name) }}</span></label>
+    {% endfor %}
+  </div>
+</fieldset>

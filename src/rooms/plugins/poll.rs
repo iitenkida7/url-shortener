@@ -2,7 +2,7 @@
 
 use serde_json::{Value, json};
 
-use crate::rooms::{Ctx, Input, NewEntry, Placed, Plugin};
+use crate::rooms::{Ctx, EntryCtx, Input, NewEntry, Placed, Plugin};
 use crate::support::rooms::{MAX_TITLE_CHARS, check_text, contains_url};
 
 pub struct Poll;
@@ -48,7 +48,12 @@ impl Plugin for Poll {
         true
     }
 
-    fn entry(&self, data: &Value, input: &Input) -> Result<NewEntry, &'static str> {
+    fn entry(
+        &self,
+        data: &Value,
+        input: &Input,
+        _ctx: &EntryCtx,
+    ) -> Result<NewEntry, &'static str> {
         let count = data["choices"].as_array().map_or(0, Vec::len) as i64;
         let choice = input
             .number("entry_value")

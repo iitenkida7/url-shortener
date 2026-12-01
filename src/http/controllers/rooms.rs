@@ -20,7 +20,7 @@ use crate::config::Shortener;
 use crate::http::controllers::links::{gone, record_click};
 use crate::http::resources::LinkResource;
 use crate::models::{EMPTY, KIND_ROOM, Link, Report, Room, RoomEntry};
-use crate::rooms::{self, Ctx, Input, PluginInfo};
+use crate::rooms::{self, Ctx, EntryCtx, Input, PluginInfo};
 use crate::support::lang::{Locale, translate};
 use crate::support::rooms::{
     self as rules, Gate, MAX_ENTRIES, REPORTS_TO_HIDE, STICKERS, check_opens_at, check_stickers,
@@ -215,17 +215,31 @@ pub async fn show(
         .map(|e| e.value);
     let has_entry = entries.iter().any(|e| e.author == visitor);
     let show_entries = plugin.is_some_and(|p| p.entries_public()) || is_owner;
-    let mut counts: Vec<i64> = Vec::new();
-    for entry in &entries {
-        if let Some(v) = entry.value.filter(|v| (0..64).contains(v)) {
-            let v = v as usize;
-            if counts.len() <= v {
-                counts.resize(v + 1, 0);
-            }
-            counts[v] += 1;
-        }
-    }
+    let counts = value_counts(&entries);
+    let value_sum: i64 = entries.iter().filter_map(|e| e.value).sum();
     let entry_count = entries.len();
+    let my_entries: Vec<EntryView> = entries
+        .iter()
+        .filter(|e| e.author == visitor)
+        .map(|e| EntryView {
+            mine: true,
+            name: e.name.clone(),
+            body: e.body.clone(),
+            value: e.value,
+            sticker: e.sticker.clone(),
+            created_at: e.created_at,
+        })
+        .collect();
+    // 訪問者・部屋・日付（表示タイムゾーン）で決まる数。おみくじなど「1 日 1 回」の結果に使う。
+    let today = Timestamp::now()
+        .to_zoned_datetime(settings.zone())
+        .date()
+        .to_string();
+    let daily_seed = u32::from_str_radix(
+        &abuse::fingerprint(&format!("{visitor}|{}|{today}", room.id))[..8],
+        16,
+    )
+    .unwrap_or(0);
     let entries: Vec<EntryView> = if show_entries {
         entries
             .into_iter()
@@ -271,7 +285,7 @@ pub async fn show(
             "rooms.show",
             data! {
                 code, short_url, path, state, is_owner, gate, data, stickers, entries, entry_count, my_entry,
-                has_entry, counts, closed, opens_at, hint, has_secret, once, locked_at, claimed_until,
+                has_entry, counts, value_sum, my_entries, daily_seed, closed, opens_at, hint, has_secret, once, locked_at, claimed_until,
                 footprints, destination, tz, catalog, sticker_choices, link, plugin,
             },
         ),
@@ -434,28 +448,47 @@ pub async fn entry(
     if room.closed_at.is_some() {
         invalid!(entry => t("This room is closed."));
     }
-    if !rules::action_allowed("entry", &ip_hash, 120).await? {
+    // 連打型（クラッカー）は回数が多いので上限を広げる。
+    let per_hour = if plugin.accumulates() { 1200 } else { 120 };
+    if !rules::action_allowed("entry", &ip_hash, per_hour).await? {
         invalid!(entry => t("Too many posts. Please wait a bit."));
     }
-    let existing = RoomEntry::query().filter(RoomEntry::room_id.eq(room.id));
-    if plugin.one_entry_per_visitor()
-        && existing
-            .clone()
-            .filter(RoomEntry::author.eq(visitor.clone()))
-            .count()
-            .await?
-            > 0
-    {
+    let all: Vec<RoomEntry> = RoomEntry::query()
+        .filter(RoomEntry::room_id.eq(room.id))
+        .get()
+        .await?;
+    let mine = all.iter().find(|e| e.author == visitor).cloned();
+    if plugin.one_entry_per_visitor() && !plugin.accumulates() && mine.is_some() {
         invalid!(entry => t("You've already done this here."));
     }
-    if existing.count().await? >= plugin.max_entries().min(MAX_ENTRIES) {
+    if mine.is_none() && all.len() as u64 >= plugin.max_entries().min(MAX_ENTRIES) {
         invalid!(entry => t("This room is full."));
     }
+    let ctx = EntryCtx {
+        counts: value_counts(&all),
+        entry_count: all.len() as u64,
+    };
 
-    let new = match plugin.entry(&room.data_json(), &input) {
+    let new = match plugin.entry(&room.data_json(), &input, &ctx) {
         Ok(new) => new,
         Err(message) => invalid!(entry => t(message)),
     };
+    // 加算型（クラッカーの連打など）：2 回目以降は自分の行に足す。
+    if plugin.accumulates()
+        && let Some(mut mine) = mine
+    {
+        let total = mine
+            .value
+            .unwrap_or(0)
+            .saturating_add(new.value.unwrap_or(0));
+        let name = mine.name.clone().or(new.name);
+        update!(mine {
+            value: Some(total),
+            name: name
+        })
+        .await?;
+        return Ok(back(&code));
+    }
     create!(RoomEntry {
         room: &room,
         author: visitor,
@@ -575,4 +608,19 @@ pub async fn stats_or_room(
         return super::stats::show(settings, locale, &link.code).await;
     }
     Ok(back(&link.code).into_response())
+}
+
+/// `value` ごとの件数（0〜63）。
+fn value_counts(entries: &[RoomEntry]) -> Vec<i64> {
+    let mut counts: Vec<i64> = Vec::new();
+    for entry in entries {
+        if let Some(v) = entry.value.filter(|v| (0..64).contains(v)) {
+            let v = v as usize;
+            if counts.len() <= v {
+                counts.resize(v + 1, 0);
+            }
+            counts[v] += 1;
+        }
+    }
+    counts
 }

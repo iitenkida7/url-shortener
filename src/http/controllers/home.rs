@@ -38,7 +38,11 @@ pub async fn show(settings: Section<Shortener>, session: Session) -> laravel::Re
     }
 
     let turnstile_site_key = settings.turnstile_site_key();
-    Ok(view("home", data! { created, recent, turnstile_site_key }))
+    let catalog = crate::rooms::catalog();
+    Ok(view(
+        "home",
+        data! { created, recent, turnstile_site_key, catalog },
+    ))
 }
 
 pub async fn store(
