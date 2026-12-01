@@ -315,3 +315,44 @@ fn scale(bars: &mut [Bar]) {
         bar.pct = if max == 0 { 0.0 } else { (bar.count as f64 / max as f64 * 100.0).round() };
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use laravel::config::Env;
+
+    use super::*;
+
+    #[test]
+    fn classifies_user_agents() {
+        let iphone = classify("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1");
+        assert_eq!((iphone.browser, iphone.os, iphone.device, iphone.is_bot), ("Safari", "iOS", "スマホ", false));
+
+        let line = classify("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Safari Line/14.1.0");
+        assert_eq!(line.browser, "LINE");
+
+        let windows = classify("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0");
+        assert_eq!((windows.browser, windows.os, windows.device), ("Edge", "Windows", "PC"));
+
+        let tablet = classify("Mozilla/5.0 (Linux; Android 14; SM-X710) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
+        assert_eq!((tablet.os, tablet.device), ("Android", "タブレット"));
+
+        for bot in ["Twitterbot/1.0", "Slackbot-LinkExpanding 1.0", "facebookexternalhit/1.1", "curl/8.5.0", ""] {
+            assert!(classify(bot).is_bot, "{bot:?} should be a bot");
+        }
+    }
+
+    #[test]
+    fn summarizes_referrers_and_languages() {
+        let s = Settings::from_env(&Env::from_iter([("APP_URL", "https://clk.jp")]));
+        assert_eq!(referrer_host(&s, Some("https://t.co/abc")).as_deref(), Some("x.com"));
+        assert_eq!(referrer_host(&s, Some("https://www.google.co.jp/")).as_deref(), Some("google"));
+        assert_eq!(referrer_host(&s, Some("https://www.example.com/page")).as_deref(), Some("example.com"));
+        assert_eq!(referrer_host(&s, Some("https://clk.jp/abc+")), None);
+        assert_eq!(referrer_host(&s, None), None);
+
+        assert_eq!(language(Some("ja,en-US;q=0.9")).as_deref(), Some("ja"));
+        assert_eq!(language(Some("en-US,en;q=0.9")).as_deref(), Some("en"));
+        assert_eq!(language(Some("*")), None);
+        assert_eq!(language(None), None);
+    }
+}

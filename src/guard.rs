@@ -163,3 +163,62 @@ pub async fn verify_turnstile(settings: &Settings, token: Option<&str>, ip: &str
     let body: serde_json::Value = response.json().unwrap_or_default();
     Ok(body.get("success").and_then(serde_json::Value::as_bool).unwrap_or(false))
 }
+
+#[cfg(test)]
+mod tests {
+    use laravel::config::Env;
+
+    use super::*;
+
+    fn settings() -> Settings {
+        Settings::from_env(&Env::from_iter([("APP_URL", "https://clk.jp"), ("BLOCKED_DOMAINS", "evil.example")]))
+    }
+
+    #[test]
+    fn accepts_and_normalizes_urls() {
+        let s = settings();
+        assert_eq!(
+            check_url(&s, "example.com/a?b=1").unwrap(),
+            ("https://example.com/a?b=1".to_owned(), "example.com".to_owned())
+        );
+        assert_eq!(check_url(&s, " https://Example.COM ").unwrap().1, "example.com");
+        assert!(check_url(&s, "http://例え.jp/パス").is_ok());
+    }
+
+    #[test]
+    fn rejects_dangerous_urls() {
+        let s = settings();
+        for url in [
+            "",
+            "javascript:alert(1)",
+            "ftp://example.com/file",
+            "https://user:pass@example.com/",
+            "http://localhost:8080/",
+            "http://127.0.0.1/",
+            "http://10.0.0.5/",
+            "http://192.168.1.1/",
+            "http://169.254.169.254/latest/meta-data",
+            "http://[::1]/",
+            "http://intranet/",
+            "http://printer.local/",
+            "https://clk.jp/abc",
+            "https://www.clk.jp/abc",
+            "https://bit.ly/x",
+            "https://sub.evil.example/",
+            "https://exa mple.com/",
+        ] {
+            assert!(check_url(&s, url).is_err(), "{url} should be rejected");
+        }
+        assert!(check_url(&s, &format!("https://example.com/{}", "a".repeat(MAX_URL_LENGTH))).is_err());
+    }
+
+    #[test]
+    fn fingerprints_are_stable_and_salted() {
+        let a = settings();
+        let b = Settings::from_env(&Env::from_iter([("APP_KEY", "other")]));
+        assert_eq!(fingerprint(&a, "1.2.3.4"), fingerprint(&a, "1.2.3.4"));
+        assert_ne!(fingerprint(&a, "1.2.3.4"), fingerprint(&a, "1.2.3.5"));
+        assert_ne!(fingerprint(&a, "1.2.3.4"), fingerprint(&b, "1.2.3.4"));
+        assert_eq!(fingerprint(&a, "x").len(), 32);
+    }
+}
