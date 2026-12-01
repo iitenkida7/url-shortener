@@ -57,27 +57,20 @@ rustc 1.99 以上が必要。
 構成は `engawa_prod` と同じ流儀：`fly.toml` + GitHub Actions（`.github/workflows/deploy.yml`）。
 SQLite をボリューム `/data` に置くので **必ず 1 インスタンス**（CI で `fly scale count 1` を強制）。
 
-### 初回セットアップ（ローカルで 1 回だけ）
+### 初回セットアップ
 
-```bash
-fly apps create clk-jp
-fly volumes create clk_data --region nrt --size 1 --app clk-jp
+CLI は不要。やることは **トークンを 1 つ登録するだけ**。
 
-# シークレット（APP_KEY はセッション暗号化と IP ハッシュのソルト。変えると過去のユニーク判定がリセットされる）
-fly secrets set APP_KEY="$(cargo run -q -- key:generate --show)" --app clk-jp
-# 任意
-# fly secrets set ABUSE_CONTACT=abuse@clk.jp TURNSTILE_SITE_KEY=... TURNSTILE_SECRET_KEY=... --app clk-jp
+1. Fly ダッシュボード → **Tokens** → 組織トークン（Org token）を作成
+2. GitHub のリポジトリ → Settings → Secrets and variables → Actions → **New repository secret**
+   - Name: `FLY_API_TOKEN` / Secret: 1 のトークン
+   - 個人組織（personal）以外に作る場合は、Variables に `FLY_ORG`（組織の slug）も追加
+3. Actions → `deploy` → **Run workflow**（以降は main に push するたびに自動デプロイ）
 
-# 独自ドメイン
-fly certs add clk.jp --app clk-jp      # 表示された A / AAAA レコードを DNS に設定
+初回の実行で、アプリ `clk-jp`・ボリューム `clk_data`（nrt, 1GB）・`APP_KEY`（ランダム生成、ログには出ない）を自動で作る。
+2 回目以降はデプロイだけ。デプロイ後に `fly scale count 1` と `https://clk-jp.fly.dev/up` の確認まで行う。
 
-# デプロイ用トークン → リポジトリの Actions secret
-fly tokens create deploy -a clk-jp
-gh secret set FLY_API_TOKEN --repo iitenkida7/url-shortener
-```
-
-以降は `main` に push すると自動デプロイ（手動なら Actions → `deploy` → Run workflow）。
-デプロイ後に `https://clk-jp.fly.dev/up` と `/` を確認する。
+独自ドメインは、デプロイ後にダッシュボードの Certificates（または `fly certs add clk.jp --app clk-jp`）で追加し、表示された A / AAAA レコードを DNS に設定する。
 
 ### 環境変数
 

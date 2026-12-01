@@ -1,6 +1,8 @@
 name: deploy
 
 # main に push されたら Fly.io にデプロイ（手動実行も可）。
+# 初回はアプリ・ボリューム・APP_KEY を自動で用意する（2 回目以降は何もしない）。
+# 必要なのは Actions secret の FLY_API_TOKEN（組織トークン: Fly ダッシュボード → Tokens）だけ。
 on:
   workflow_dispatch:
   push:
@@ -12,6 +14,12 @@ concurrency:
   group: fly-deploy
   cancel-in-progress: false
 
+env:
+  FLY_APP: clk-jp
+  FLY_ORG: ${{ vars.FLY_ORG || 'personal' }}
+  FLY_REGION: nrt
+  FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -19,25 +27,49 @@ jobs:
       - uses: actions/checkout@v4
       - uses: superfly/flyctl-actions/setup-flyctl@master
 
-      - name: Deploy to Fly.io
-        env:
-          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
-        run: flyctl deploy --config fly.toml --remote-only
+      - name: Check token
+        run: |
+          if [ -z "$FLY_API_TOKEN" ]; then
+            echo "::error::Actions secret FLY_API_TOKEN がありません（Fly ダッシュボード → Tokens で組織トークンを作って登録してください）"
+            exit 1
+          fi
 
-      # 🔴 SQLite + プロセス内レート制限のため単一インスタンスを毎回強制（冪等）
+      # 初回だけ：アプリ・ボリューム・APP_KEY を作る（あれば何もしない）
+      - name: Bootstrap app
+        run: |
+          if ! flyctl status --app "$FLY_APP" > /dev/null 2>&1; then
+            echo "Creating app $FLY_APP in org $FLY_ORG"
+            flyctl apps create "$FLY_APP" --org "$FLY_ORG"
+          fi
+
+          if [ "$(flyctl volumes list --app "$FLY_APP" --json | jq 'length')" = "0" ]; then
+            echo "Creating volume clk_data"
+            flyctl volumes create clk_data --app "$FLY_APP" --region "$FLY_REGION" --size 1 --yes
+          fi
+
+          # APP_KEY はセッション暗号化と IP ハッシュのソルト。一度作ったら変えない（値はログに出さない）。
+          if ! flyctl secrets list --app "$FLY_APP" --json | jq -e '.[] | select(.name == "APP_KEY")' > /dev/null; then
+            echo "Setting APP_KEY"
+            key="base64:$(openssl rand -base64 32)"
+            echo "::add-mask::$key"
+            flyctl secrets set APP_KEY="$key" --app "$FLY_APP" --stage
+          fi
+
+      - name: Deploy to Fly.io
+        run: flyctl deploy --config fly.toml --app "$FLY_APP" --remote-only --ha=false
+
+      # 🔴 SQLite（ボリューム）+ プロセス内レート制限のため単一インスタンスを毎回強制（冪等）
       - name: Enforce single instance
-        env:
-          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
-        run: flyctl scale count 1 --app clk-jp --yes
+        run: flyctl scale count 1 --app "$FLY_APP" --yes
 
       - name: Verify production
         run: |
-          URL="https://clk-jp.fly.dev"
+          URL="https://$FLY_APP.fly.dev"
           ok=
-          for i in $(seq 1 12); do
+          for i in $(seq 1 24); do
             if curl -fsS -o /dev/null "$URL/up"; then ok=1; break; fi
             echo "waiting for health... ($i)"; sleep 5
           done
           [ -n "$ok" ] || { echo "::error::health check failed"; exit 1; }
           curl -fsS -o /dev/null "$URL/" || { echo "::error::top page failed"; exit 1; }
-          echo "health: OK"
+          echo "health: OK → $URL"
