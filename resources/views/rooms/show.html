@@ -107,6 +107,7 @@
           {% set share_qr = path ~ "/qr.svg" %}
           {% include "partials.share" %}
         </div>
+        {% include "rooms.partials.share_preview" %}
       </section>
     {% endif %}
 
@@ -185,6 +186,7 @@
           {% set share_text = share_teaser %}
           {% set share_qr = path ~ "/qr.svg" %}
           {% include "partials.share" %}
+          {% include "rooms.partials.share_preview" %}
         </div>
       {% endif %}
     {% elif private %}
@@ -223,7 +225,7 @@
   {% endif %}
 
   {# 「返事を書く」を出したときは重ねて出さない。 #}
-  {% if not (state == "placed" and not is_owner and private) %}
+  {% if not is_owner and not (state == "placed" and private) %}
   <div class="mt-10 text-center">
     <a class="text-sm font-bold text-accent no-underline" href="/#rooms">✦ {{ __("Make your own room") }}</a>
   </div>

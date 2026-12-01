@@ -175,12 +175,13 @@ pub async fn show(
         room = Room::find(id).await?.ok_or_else(|| laravel::abort(404))?;
     }
 
-    if let Err(error) = record_click(settings, &mut link, request).await {
+    // 足あとは持ち主以外の訪問だけ。
+    let is_owner = rules::is_owner(&room, &visitor);
+    if !is_owner && let Err(error) = record_click(settings, &mut link, request).await {
         laravel::report(error);
     }
 
     let code = link.code.clone();
-    let is_owner = rules::is_owner(&room, &visitor);
     let plugin = rooms::find(&room.plugin);
 
     // 開け方の付いていない URL はそのまま転送（SNS の OGP も転送先のものになる）。
@@ -743,35 +744,48 @@ pub async fn open(session: Session, Params(code): Params<String>) -> laravel::Re
     let Some((_, room)) = room_link(&code).await? else {
         return Err(laravel::abort(404));
     };
-    let visitor = rules::visitor(&session);
+    record_open(&room, &rules::visitor(&session), &session, &code).await?;
+    Ok(back(&code))
+}
+
+/// 枠が残っていれば開けた人として記録する。同時に押されたら、先に記録された N 人だけを残す。
+async fn record_open(
+    room: &Room,
+    visitor: &str,
+    session: &Session,
+    code: &str,
+) -> laravel::Result<()> {
     let Some(limit) = room.open_limit else {
-        return Ok(back(&code));
+        return Ok(());
     };
-    if matches!(
-        rules::gate(&room, &visitor, &session, &code).await?,
+    if !matches!(
+        rules::gate(room, visitor, session, code).await?,
         Some(Gate::Unopened)
-    ) && create!(RoomOpen {
+    ) {
+        return Ok(());
+    }
+    if create!(RoomOpen {
         room_id: room.id,
-        visitor: visitor.clone()
+        visitor: visitor.to_owned()
     })
     .await
-    .is_ok()
+    .is_err()
     {
-        // 同時に押されたら、先に記録された N 人だけを残す。
-        let first: Vec<RoomOpen> = RoomOpen::query()
-            .filter(RoomOpen::room_id.eq(room.id))
-            .oldest(RoomOpen::id)
-            .limit(limit as u64)
-            .get()
-            .await?;
-        if !first.iter().any(|o| o.visitor == visitor) {
-            RoomOpen::query()
-                .filter(RoomOpen::room_id.eq(room.id) & RoomOpen::visitor.eq(visitor))
-                .delete()
-                .await?;
-        }
+        return Ok(());
     }
-    Ok(back(&code))
+    let first: Vec<RoomOpen> = RoomOpen::query()
+        .filter(RoomOpen::room_id.eq(room.id))
+        .oldest(RoomOpen::id)
+        .limit(limit as u64)
+        .get()
+        .await?;
+    if !first.iter().any(|o| o.visitor == visitor) {
+        RoomOpen::query()
+            .filter(RoomOpen::room_id.eq(room.id) & RoomOpen::visitor.eq(visitor.to_owned()))
+            .delete()
+            .await?;
+    }
+    Ok(())
 }
 
 /// 合言葉。
@@ -793,6 +807,8 @@ pub async fn unlock(
     let answer = input.text("answer").unwrap_or_default();
     if room.secret.as_deref() == Some(secret_hash(&answer).as_str()) {
         rules::remember_unlocked(&session, &code);
+        // 先着 N 人の部屋なら、合言葉が合った時点で開けたことにする（もう一度押させない）。
+        record_open(&room, &rules::visitor(&session), &session, &code).await?;
         Ok(back(&code))
     } else {
         invalid!(answer => translate(locale, "That's not it. Try again!"));

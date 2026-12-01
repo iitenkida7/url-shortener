@@ -694,3 +694,55 @@ async fn the_word_check_says_free_taken_or_yours(app: Application) {
     // 確かめるだけでは部屋はできない
     assert!(Link::find_by_code("brand-new").await.unwrap().is_none());
 }
+
+#[laravel::test]
+async fn the_right_password_also_takes_a_spot(app: Application) {
+    let owner = claim(&app, "/pw-first").await;
+    app.post("/pw-first")
+        .with_cookies_from(&owner)
+        .form([
+            ("f[plugin]", "letter"),
+            ("f[body]", "behind two doors"),
+            ("f[secret]", "pudding"),
+            ("f[who]", "first"),
+            ("f[open_limit]", "1"),
+        ])
+        .await;
+    let friend = app.get("/pw-first").header("user-agent", BROWSER).await;
+    app.post("/pw-first/unlock")
+        .with_cookies_from(&friend)
+        .form([("f[answer]", "pudding")])
+        .await;
+    // 合言葉が合えば、もう一度「開ける」を押さなくても読める
+    app.get("/pw-first")
+        .with_cookies_from(&friend)
+        .header("user-agent", BROWSER)
+        .await
+        .assert_see("behind two doors");
+}
+
+#[laravel::test]
+async fn owners_see_a_share_preview_and_do_not_leave_footprints(
+    app: Application,
+) -> laravel::Result<()> {
+    let owner = claim(&app, "/my-board").await;
+    app.post("/my-board")
+        .with_cookies_from(&owner)
+        .form([("f[plugin]", "guestbook"), ("f[title]", "Congrats!")])
+        .await;
+    for _ in 0..3 {
+        app.get("/my-board")
+            .with_cookies_from(&owner)
+            .header("user-agent", BROWSER)
+            .await
+            .assert_see("This is how it looks when shared")
+            .assert_see("/my-board/og.png")
+            .assert_dont_see("Make your own room");
+    }
+    let before = Link::find_by_code("my-board").await?.unwrap().clicks;
+    app.get("/my-board").header("user-agent", BROWSER).await;
+    let after = Link::find_by_code("my-board").await?.unwrap().clicks;
+    assert_eq!(after, before + 1, "only visitors leave footprints");
+    assert_eq!(before, 0, "the owner's own visits are not counted");
+    Ok(())
+}

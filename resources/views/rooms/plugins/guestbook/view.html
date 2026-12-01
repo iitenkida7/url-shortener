@@ -11,9 +11,9 @@
       {{ csrf_field() }}
       <input class="field" name="f[entry_name]" maxlength="20" placeholder="{{ __("Name (optional)") }}">
       <textarea class="field min-h-20 resize-y" name="f[entry_body]" required maxlength="140" placeholder="{{ __("Write one line ✍️") }}"></textarea>
-      <div class="flex flex-wrap gap-1.5">
+      <div class="grid grid-cols-8 gap-1">
         {% for s in sticker_choices[:8] %}
-          <label class="cursor-pointer"><input class="peer sr-only" type="radio" name="l[entry_sticker][]" value="{{ s }}"><span class="grid size-9 place-items-center rounded-xl border-2 border-line text-lg peer-checked:border-accent peer-checked:bg-accent-soft">{{ s }}</span></label>
+          <label class="cursor-pointer"><input class="peer sr-only" type="radio" name="l[entry_sticker][]" value="{{ s }}"><span class="grid aspect-square place-items-center rounded-xl border-2 border-line text-lg peer-checked:border-accent peer-checked:bg-accent-soft">{{ s }}</span></label>
         {% endfor %}
       </div>
       <button class="btn btn-primary w-full" type="submit">{{ __("Add my message") }}</button>
