@@ -67,7 +67,7 @@
 
   <div class="mt-6 grid grid-cols-2 gap-3.5 lg:grid-cols-4">
     {{ kpi(__("Total clicks"), report.total | num, __("Last click :ago", ago=(report.last_click | ago)) if report.last_click else __("None yet")) }}
-    {{ kpi(__("Unique visitors"), report.unique | num, __("Repeat visits by the same person excluded"), "bg-warm") }}
+    {{ kpi(__("Unique visitors"), report.unique | num, __("Repeat visits excluded"), "bg-warm") }}
     {{ kpi(__("Last 7 days"), report.last_7_days | num, __(":count today", count=(report.today | num)), "bg-good") }}
     {{ kpi(__("Peak day"), report.peak_count | num, report.peak_day or "—", "bg-muted") }}
   </div>
@@ -121,7 +121,7 @@
             <div class="col{% if bar.count == 0 %} zero{% endif %}" data-tip="{{ bar.hint }} · {{ bar.count }}"><i style="height: {{ bar.pct }}%"></i></div>
           {% endfor %}
         </div>
-        <div class="mt-1.5 flex justify-between text-[11px] text-muted">{% for h in [0, 6, 12, 18, 23] %}<span>{{ __(":hour:00", hour=h) }}</span>{% endfor %}</div>
+        <div class="mt-1.5 flex justify-between text-[11px] text-muted">{% for h in [0, 6, 12, 18, 23] %}<span class="tabular-nums">{{ h }}</span>{% endfor %}</div>
       </section>
 
       <section class="card min-w-0 px-[22px] pt-5 pb-[22px]">

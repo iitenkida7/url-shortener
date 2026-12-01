@@ -11,33 +11,40 @@
 {% macro icon_copy() %}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg>{% endmacro %}
 
 {% block content %}
-<section class="relative pt-8 pb-10 text-center sm:pt-14">
+<section class="relative pt-6 pb-4 text-center sm:pt-14 sm:pb-10">
   <div class="pointer-events-none absolute inset-x-0 -top-32 -z-10 h-[520px]" aria-hidden="true"
        style="background: radial-gradient(600px 260px at 50% 0%, color-mix(in srgb, var(--color-accent) 16%, transparent), transparent 70%), radial-gradient(420px 200px at 80% 30%, color-mix(in srgb, var(--color-warm) 10%, transparent), transparent 70%);"></div>
   <div class="wrap">
     <span class="pill">{{ __("Free · No sign-up") }}</span>
-    <h1 class="mx-auto mt-[18px] mb-3.5 max-w-[14em] text-[clamp(34px,6.4vw,64px)] leading-[1.12] font-black tracking-[-.035em] text-balance [word-break:keep-all]">
+    <h1 class="mx-auto mt-[18px] mb-3.5 max-w-[14em] text-[clamp(30px,8.2vw,64px)] leading-[1.12] font-black tracking-[-.035em] text-balance [word-break:keep-all]">
       {{ __("Shorten long links.") }}<br><span class="text-accent">{{ __("See every click.") }}</span>
     </h1>
-    <p class="mx-auto max-w-[34em] text-[clamp(15px,2.2vw,18px)] text-ink-2">
+    <p class="mx-auto max-w-[34em] text-[clamp(15px,2.2vw,18px)] text-pretty text-ink-2 [word-break:auto-phrase]">
       {{ __("Paste a link and hit the button. Add :plus to the end of your short link to see clicks and referrers — any time, for anyone.", plus='<code class="rounded-md bg-accent-soft px-1.5 py-px font-mono font-bold text-accent">+</code>') | safe }}
     </p>
 
     {# htmx：送信すると #generator だけを差し替える。JS が無効でも通常の POST で動く。 #}
-    <div id="generator" class="mx-auto mt-9 max-w-[720px] text-left">
-      <form class="card p-2.5 focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/20"
+    <div id="generator" class="mx-auto mt-7 max-w-[720px] text-left sm:mt-9">
+      <form class="sm:flex sm:items-center sm:gap-2 sm:rounded-2xl sm:border sm:border-line sm:bg-white sm:p-2 sm:shadow-[var(--shadow-card)]
+                   sm:focus-within:border-accent sm:focus-within:ring-4 sm:focus-within:ring-accent/25"
             method="post" action="/shorten" autocomplete="off"
             hx-post="/shorten" hx-target="#generator" hx-select="#generator" hx-swap="outerHTML" hx-disabled-elt="find button">
         {{ csrf_field() }}
         <div class="absolute -left-[10000px] size-px overflow-hidden" aria-hidden="true">
           <label>{{ __("Website") }} <input type="text" name="website" tabindex="-1" autocomplete="off"></label>
         </div>
-        <div class="flex flex-col gap-2.5 sm:flex-row">
+        <div class="flex flex-col gap-3 sm:flex-1 sm:flex-row sm:items-center sm:gap-2">
           <label class="sr-only" for="url">{{ __("URL to shorten") }}</label>
+          <div class="relative min-w-0 flex-1">
+            <svg class="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-[#8a8f99]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M9.5 14.5a3.5 3.5 0 0 1 0-5l2.5-2.5a3.5 3.5 0 0 1 5 5l-1.2 1.2M14.5 9.5a3.5 3.5 0 0 1 0 5L12 17a3.5 3.5 0 0 1-5-5l1.2-1.2"/></svg>
           <input id="url" type="text" name="url" inputmode="url" value="{{ old('url') }}" placeholder="{{ __("Paste a long URL") }}"
-                 required maxlength="2048" spellcheck="false" autocapitalize="off" {% if not created %}autofocus{% endif %}
-                 class="h-[54px] min-w-0 flex-1 rounded-xl bg-transparent px-[18px] text-[17px] text-ink outline-none placeholder:text-muted sm:h-[60px]">
-          <button class="btn btn-primary h-[52px] w-full rounded-xl px-[26px] text-base sm:h-[60px] sm:w-auto" type="submit">
+                 required maxlength="2048" spellcheck="false" autocapitalize="off" autocorrect="off" enterkeyhint="go" {% if not created %}autofocus{% endif %}
+                 {# 入力欄はダークモードでも白（入力する場所だと一目で分かるように）。iOS がズームしないよう 16px 以上。 #}
+                 class="block h-14 w-full rounded-2xl border border-line bg-white pr-4 pl-12 text-[17px] text-[#14161c] shadow-[var(--shadow-card)] outline-none
+                        placeholder:text-[#8a8f99] focus:border-accent focus:ring-4 focus:ring-accent/25
+                        sm:h-14 sm:rounded-xl sm:border-0 sm:shadow-none sm:focus:ring-0">
+          </div>
+          <button class="btn btn-primary h-14 w-full rounded-2xl px-7 text-[17px] sm:h-14 sm:w-auto sm:rounded-xl" type="submit">
             <svg class="htmx-indicator animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9" stroke-linecap="round"/></svg>
             {{ __("Shorten") }}
           </button>
@@ -55,7 +62,7 @@
       {% endif %}
 
       {% if created %}
-        <div id="result" class="card mt-5 grid scroll-mt-6 items-center gap-5 p-[22px] motion-safe:animate-[pop_.35s_ease] sm:grid-cols-[1fr_auto]">
+        <div id="result" class="card mt-4 grid scroll-mt-6 items-center gap-5 p-5 motion-safe:animate-[pop_.35s_ease] sm:mt-5 sm:grid-cols-[1fr_auto] sm:p-[22px]">
           <div class="min-w-0">
             <div class="flex items-center gap-1.5 text-xs font-bold tracking-[.08em] text-good">
               <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
@@ -64,10 +71,10 @@
             <a class="mono mt-1 mb-0.5 block font-mono text-[clamp(22px,4.4vw,30px)] font-bold tracking-tight break-all text-accent no-underline"
                href="{{ created.short_url }}" target="_blank" rel="noopener">{{ created.short_url | replace("https://", "") | replace("http://", "") }}</a>
             <div class="truncate text-[13px] text-muted" title="{{ created.url }}">→ {{ created.url }}</div>
-            <div class="mt-3.5 flex flex-wrap gap-2">
-              <button class="btn btn-primary btn-sm" type="button" data-copy="{{ created.short_url }}">{{ icon_copy() }}<span data-label>{{ __("Copy") }}</span></button>
-              <a class="btn btn-sm" href="{{ created.stats_url }}">{{ icon_chart() }}{{ __("View analytics") }}</a>
-              <a class="btn btn-sm" href="/{{ created.code }}/qr.svg" download="{{ created.code }}-qr.svg">{{ __("QR code") }}</a>
+            <div class="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+              <button class="btn btn-primary col-span-2 h-12 text-[15px] sm:h-9 sm:rounded-[10px] sm:px-3 sm:text-[13px]" type="button" data-copy="{{ created.short_url }}">{{ icon_copy() }}<span data-label>{{ __("Copy") }}</span></button>
+              <a class="btn btn-sm h-11 sm:h-9" href="{{ created.stats_url }}">{{ icon_chart() }}{{ __("View analytics") }}</a>
+              <a class="btn btn-sm h-11 sm:h-9" href="/{{ created.code }}/qr.svg" download="{{ created.code }}-qr.svg">{{ __("QR code") }}</a>
             </div>
           </div>
           <img class="hidden size-[132px] rounded-xl border border-line bg-white p-1.5 sm:block" src="/{{ created.code }}/qr.svg" alt="{{ __("QR code for :url", url=created.short_url) }}" width="132" height="132">
@@ -75,7 +82,7 @@
       {% endif %}
 
       {% if recent %}
-        <div class="mt-7">
+        <div class="mt-6 sm:mt-7">
           <h2 class="mb-2 ml-1 text-[13px] font-bold text-muted">{{ __("Links you made in this browser") }}</h2>
           <ul class="card divide-y divide-line-2">
             {% for link in recent %}
@@ -93,36 +100,38 @@
       {% endif %}
     </div>
 
-    <p class="mx-auto mt-3.5 text-[13px] text-muted">{{ __("By creating a link you agree to the :terms. Abusive links will be disabled.", terms='<a class="text-muted" href="#faq">' ~ __("usage notes") ~ '</a>') | safe }}</p>
+    <p class="mx-auto mt-4 max-w-[40em] text-[12.5px] text-pretty text-muted sm:text-[13px]">{{ __("By creating a link you agree to the :terms. Abusive links will be disabled.", terms='<a class="text-muted" href="#faq">' ~ __("usage notes") ~ '</a>') | safe }}</p>
   </div>
 </section>
 
-<section class="pt-[72px]" id="features">
+<section class="pt-14 sm:pt-[72px]" id="features">
   <div class="wrap">
-    <div class="mx-auto mb-9 max-w-[36em] text-center">
+    <div class="mx-auto mb-7 max-w-[36em] text-center sm:mb-9">
       <div class="eyebrow">{{ __("Features") }}</div>
       <h2 class="mt-2.5 mb-2.5 text-[clamp(26px,4vw,38px)] leading-tight font-bold tracking-[-.03em] text-balance [word-break:keep-all]">{{ __("Simple, yet insightful.") }}</h2>
       <p class="text-ink-2">{{ __("No account, no setup. All you need is a URL.") }}</p>
     </div>
-    <div class="grid gap-4 md:grid-cols-3">
+    <div class="grid gap-3 md:grid-cols-3 md:gap-4">
       {% for f in [
         {"title": "Ready in seconds", "body": "Paste a URL and hit “Shorten”. You get a 6-character short link and a QR code right away.", "icon": "M13 3L4 14h7l-1 7 9-11h-7l1-7z"},
         {"title": "Analytics with a “+”", "body": "Just add + to the end of a short link to see daily clicks, hours, referrers and devices as charts — anyone can.", "icon": "M4 20V10M10 20V4M16 20v-7M22 20H2"},
         {"title": "Built to be safe", "body": "Bot clicks and repeated clicks aren’t counted. IP addresses are never stored, and links to other shorteners or unsafe destinations are blocked.", "icon": "M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3zM8.5 12l2.5 2.5 4.5-5"},
       ] %}
-        <div class="card p-[26px]">
-          <div class="mb-4 grid size-11 place-items-center rounded-xl bg-accent-soft text-accent">
+        <div class="card flex gap-4 p-5 md:block md:p-[26px]">
+          <div class="grid size-11 flex-none place-items-center rounded-xl bg-accent-soft text-accent md:mb-4">
             <svg class="size-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="{{ f.icon }}"/></svg>
           </div>
-          <h3 class="mb-1.5 text-lg font-bold tracking-tight">{{ __(f.title) }}</h3>
-          <p class="text-[14.5px] text-ink-2">{{ __(f.body) }}</p>
+          <div class="min-w-0">
+            <h3 class="mb-1 text-[17px] font-bold tracking-tight md:mb-1.5 md:text-lg">{{ __(f.title) }}</h3>
+            <p class="text-[14.5px] text-pretty text-ink-2">{{ __(f.body) }}</p>
+          </div>
         </div>
       {% endfor %}
     </div>
   </div>
 </section>
 
-<section class="pt-[72px]" id="analytics">
+<section class="pt-14 sm:pt-[72px]" id="analytics">
   <div class="wrap grid items-center gap-7 md:grid-cols-[1fr_1.25fr]">
     <div>
       <div class="eyebrow">{{ __("Analytics") }}</div>
@@ -156,31 +165,33 @@
   </div>
 </section>
 
-<section class="pt-[72px]">
+<section class="pt-14 sm:pt-[72px]">
   <div class="wrap">
-    <div class="mx-auto mb-9 max-w-[36em] text-center">
+    <div class="mx-auto mb-7 max-w-[36em] text-center sm:mb-9">
       <div class="eyebrow">{{ __("How it works") }}</div>
       <h2 class="mt-2.5 text-[clamp(26px,4vw,38px)] leading-tight font-bold tracking-[-.03em]">{{ __("Three steps.") }}</h2>
     </div>
-    <ol class="grid gap-4 md:grid-cols-3">
+    <ol class="grid gap-3 md:grid-cols-3 md:gap-4">
       {% for step in [
         ["Paste a URL", "Paste the page you want to shorten into the box above. You can leave out https://."],
         ["Share the short link", "Copy the link or save the QR code, then share it on social media or in print."],
         ["Check results with “+”", "Open the page with + at the end to see how clicks and referrers change over time."],
       ] %}
-        <li class="card p-6">
-          <span class="mb-3.5 grid size-7 place-items-center rounded-lg bg-ink font-mono text-[13px] font-extrabold text-paper">{{ loop.index }}</span>
-          <h3 class="mb-1 text-[17px] font-bold">{{ __(step[0]) }}</h3>
-          <p class="text-sm text-ink-2">{{ __(step[1]) }}</p>
+        <li class="card flex items-start gap-4 p-5 md:block md:p-6">
+          <span class="grid size-7 flex-none place-items-center rounded-lg bg-ink font-mono text-[13px] font-extrabold text-paper md:mb-3.5">{{ loop.index }}</span>
+          <div class="min-w-0">
+            <h3 class="mb-1 text-[17px] font-bold">{{ __(step[0]) }}</h3>
+            <p class="text-sm text-pretty text-ink-2">{{ __(step[1]) }}</p>
+          </div>
         </li>
       {% endfor %}
     </ol>
   </div>
 </section>
 
-<section class="pt-[72px]" id="faq">
+<section class="pt-14 sm:pt-[72px]" id="faq">
   <div class="wrap">
-    <div class="mx-auto mb-9 max-w-[36em] text-center">
+    <div class="mx-auto mb-7 max-w-[36em] text-center sm:mb-9">
       <div class="eyebrow">{{ __("FAQ") }}</div>
       <h2 class="mt-2.5 text-[clamp(26px,4vw,38px)] leading-tight font-bold tracking-[-.03em]">{{ __("Frequently asked questions") }}</h2>
     </div>
@@ -202,7 +213,7 @@
       {% endfor %}
     </div>
 
-    <div class="card mt-[72px] border-ink bg-ink px-7 py-10 text-center text-paper">
+    <div class="card mt-14 border-ink bg-ink px-6 py-9 text-center text-paper sm:mt-[72px] sm:px-7 sm:py-10">
       <h2 class="mb-2 text-[clamp(22px,3.6vw,30px)] font-bold tracking-tight">{{ __("Try it now") }}</h2>
       <p class="mb-5 opacity-75">{{ __("Just paste a URL. It takes seconds.") }}</p>
       <a class="btn border-paper bg-paper text-ink" href="#url">{{ __("Enter a URL ↑") }}</a>
