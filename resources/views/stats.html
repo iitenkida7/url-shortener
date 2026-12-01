@@ -1,0 +1,173 @@
+{% extends "layouts.app" %}
+
+{% block title %}{{ link.short_url | replace("https://", "") | replace("http://", "") }} のアクセス解析 — {{ host }}{% endblock %}
+{% block description %}{{ link.host }} への短縮URLのクリック数・参照元・デバイスなどの公開アクセス解析。{% endblock %}
+{% block meta %}<meta name="robots" content="noindex">{% endblock %}
+
+{% macro panel_title(title, note="") %}
+  <h2 class="mb-3.5 flex items-baseline justify-between gap-3 text-sm font-bold">{{ title }}{% if note %}<small class="text-xs font-medium text-muted">{{ note }}</small>{% endif %}</h2>
+{% endmacro %}
+
+{% macro breakdown(title, items) %}
+  <section class="card min-w-0 px-[22px] pt-5 pb-[22px]">
+    {{ panel_title(title) }}
+    {% if items %}
+      <ul class="grid gap-3">
+        {% for item in items %}
+          <li>
+            <div class="mb-1.5 flex justify-between gap-3 text-[13.5px]">
+              <span class="truncate text-ink-2" title="{{ item.name }}">{{ item.name }}</span>
+              <span class="inline-flex gap-2 whitespace-nowrap tabular-nums"><b>{{ item.count | num }}</b><span class="min-w-[3.2em] text-right text-muted">{{ item.share }}%</span></span>
+            </div>
+            <div class="h-2 overflow-hidden rounded-full bg-line-2">
+              <i class="block h-full rounded-full bg-linear-to-r from-accent to-[color-mix(in_srgb,var(--color-accent)_70%,var(--color-warm))]" style="width: {{ [item.pct, 2] | max }}%"></i>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="text-[13px] text-muted">データはまだありません</p>
+    {% endif %}
+  </section>
+{% endmacro %}
+
+{% macro kpi(label, value, sub, color="bg-accent") %}
+  <div class="card px-4 py-3.5 sm:px-5 sm:py-[18px]">
+    <div class="flex items-center gap-1.5 text-[12.5px] font-semibold text-muted"><i class="inline-block size-2 rounded-[3px] {{ color }}"></i>{{ label }}</div>
+    <div class="mt-1 text-[clamp(26px,4vw,36px)] leading-tight font-black tracking-[-.03em] tabular-nums">{{ value }}</div>
+    <div class="mt-0.5 text-xs text-muted">{{ sub }}</div>
+  </div>
+{% endmacro %}
+
+{% block content %}
+<div class="wrap">
+  <div class="grid items-end gap-6 pt-7 pb-2 md:grid-cols-[1fr_auto]">
+    <div class="min-w-0">
+      <span class="pill mb-3">
+        <svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7"/></svg>
+        公開アクセス解析
+      </span>
+      <a class="mono block font-mono text-[clamp(26px,5vw,42px)] leading-[1.15] font-extrabold tracking-tight break-all text-ink no-underline"
+         href="{{ link.short_url }}" target="_blank" rel="noopener">{{ link.short_url | replace("https://", "") | replace("http://", "") }}<span class="text-warm">+</span></a>
+      <div class="mt-2.5 flex min-w-0 items-center gap-2.5 text-sm text-muted">
+        <span class="grid size-[22px] flex-none place-items-center rounded-md bg-accent-soft text-xs font-extrabold text-accent" aria-hidden="true">{{ link.host | replace("www.", "") | first | upper }}</span>
+        <span>→</span>
+        <a class="truncate text-ink-2 no-underline hover:underline" href="{{ link.url }}" target="_blank" rel="noopener nofollow" title="{{ link.url }}">{{ link.url }}</a>
+      </div>
+      <div class="mt-1.5 text-[13px] text-muted">{{ link.created_at | date("%Y年%-m月%-d日 %H:%M", tz=tz) }} に作成</div>
+    </div>
+    <div class="flex flex-wrap gap-2 md:justify-end">
+      <button class="btn btn-primary btn-sm" type="button" data-copy="{{ link.short_url }}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg>
+        <span data-label>短縮URLをコピー</span>
+      </button>
+      <button class="btn btn-sm" type="button" data-copy="{{ link.stats_url }}"><span data-label>このページを共有</span></button>
+    </div>
+  </div>
+
+  <div class="mt-6 grid grid-cols-2 gap-3.5 lg:grid-cols-4">
+    {{ kpi("総クリック", report.total | num, ("最終クリック " ~ (report.last_click | ago)) if report.last_click else "まだありません") }}
+    {{ kpi("ユニーク訪問者", report.unique | num, "同じ人の重複を除いた数", "bg-warm") }}
+    {{ kpi("直近 7 日", report.last_7_days | num, "今日 " ~ report.today ~ " クリック", "bg-good") }}
+    {{ kpi("ピーク日", report.peak_count | num, report.peak_day or "—", "bg-muted") }}
+  </div>
+
+  {% if report.total == 0 %}
+    <section class="card mt-3.5 px-6 py-10 text-center">
+      <div class="mx-auto grid size-14 place-items-center rounded-2xl bg-accent-soft text-accent">
+        <svg class="size-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+      </div>
+      <h2 class="mt-3 mb-1.5 text-xl font-bold tracking-tight">まだクリックがありません</h2>
+      <p class="mx-auto mb-[18px] max-w-[30em] text-ink-2">短縮URLをシェアすると、ここに日別の推移や参照元、デバイスの内訳が表示されます。</p>
+      <button class="btn btn-primary" type="button" data-copy="{{ link.short_url }}"><span data-label>短縮URLをコピー</span></button>
+    </section>
+  {% else %}
+    {% set top = (report.daily | map(attribute="count") | max) or 1 %}
+    <section class="card mt-3.5 px-[22px] pt-5 pb-[22px]">
+      {{ panel_title("日別クリック", "直近 " ~ days ~ " 日・" ~ tz) }}
+      <div class="mt-3.5 grid h-[200px] grid-cols-[28px_1fr] sm:h-[240px] sm:grid-cols-[34px_1fr]">
+        <div class="relative text-[11px] text-muted tabular-nums">
+          <span class="absolute right-2 top-0 -translate-y-1/2">{{ top }}</span>
+          {% if top > 1 %}<span class="absolute right-2 top-1/2 -translate-y-1/2">{{ (top + 1) // 2 }}</span>{% endif %}
+          <span class="absolute right-2 top-full -translate-y-1/2">0</span>
+        </div>
+        <div class="relative border-b border-line">
+          <div class="absolute inset-x-0 top-0 border-t border-dashed border-line"></div>
+          <div class="absolute inset-x-0 top-1/2 border-t border-dashed border-line"></div>
+          <div class="absolute inset-0 flex items-end gap-0.5 px-0.5 sm:gap-[3px]">
+            {% for bar in report.daily %}
+              <div class="col{% if bar.count == 0 %} zero{% endif %}{% if loop.last %} today{% endif %}" data-tip="{{ bar.hint }}　{{ bar.count }} クリック">
+                <i style="height: {{ bar.pct }}%"></i>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+      <div class="mt-1.5 grid grid-cols-[28px_1fr] text-[11px] text-muted sm:grid-cols-[34px_1fr]">
+        <span></span>
+        <div class="flex gap-0.5 px-0.5 sm:gap-[3px]">
+          {% for bar in report.daily %}
+            <span class="flex-1 text-center whitespace-nowrap {{ '' if loop.first or loop.last else 'invisible sm:visible' }}">{% if loop.index0 % 5 == 0 or loop.last %}{{ "今日" if loop.last else bar.label }}{% endif %}</span>
+          {% endfor %}
+        </div>
+      </div>
+    </section>
+
+    <div class="mt-3.5 grid gap-3.5 md:grid-cols-[1.15fr_1fr]">
+      <section class="card min-w-0 px-[22px] pt-5 pb-[22px]">
+        {{ panel_title("時間帯", tz) }}
+        <div class="flex h-[130px] items-end gap-[3px] border-b border-line">
+          {% for bar in report.hours %}
+            <div class="col{% if bar.count == 0 %} zero{% endif %}" data-tip="{{ bar.hint }}　{{ bar.count }}"><i style="height: {{ bar.pct }}%"></i></div>
+          {% endfor %}
+        </div>
+        <div class="mt-1.5 flex justify-between text-[11px] text-muted"><span>0時</span><span>6時</span><span>12時</span><span>18時</span><span>23時</span></div>
+      </section>
+
+      <section class="card min-w-0 px-[22px] pt-5 pb-[22px]">
+        {{ panel_title("デバイス") }}
+        {% set swatches = ["bg-accent", "bg-warm", "bg-good", "bg-muted"] %}
+        <div class="mt-1 mb-4 flex h-3.5 overflow-hidden rounded-full bg-line-2">
+          {% for item in report.devices %}<i class="block h-full {{ swatches[loop.index0] }}" style="width: {{ item.share }}%" title="{{ item.name }} {{ item.share }}%"></i>{% endfor %}
+        </div>
+        <ul class="grid gap-2.5">
+          {% for item in report.devices %}
+            <li class="grid grid-cols-[12px_1fr_auto_auto] items-center gap-2.5 text-[13.5px]">
+              <span class="size-3 rounded {{ swatches[loop.index0] }}"></span><span>{{ item.name }}</span>
+              <b class="tabular-nums">{{ item.count | num }}</b><span class="min-w-[3.2em] text-right text-muted tabular-nums">{{ item.share }}%</span>
+            </li>
+          {% endfor %}
+        </ul>
+      </section>
+    </div>
+
+    <div class="mt-3.5 grid gap-3.5 md:grid-cols-[1.15fr_1fr]">
+      {{ breakdown("参照元", report.referrers) }}
+      {{ breakdown("ブラウザ / アプリ", report.browsers) }}
+    </div>
+    <div class="mt-3.5 grid gap-3.5 md:grid-cols-3">
+      {{ breakdown("OS", report.os) }}
+      {{ breakdown("言語", report.languages) }}
+      {% if report.countries and not (report.countries | length == 1 and report.countries[0].name == "不明") %}
+        {{ breakdown("国・地域", report.countries) }}
+      {% else %}
+        <section class="card min-w-0 px-[22px] pt-5 pb-[22px]">
+          {{ panel_title("QRコード") }}
+          <div class="grid grid-cols-[auto_1fr] items-center gap-5">
+            <img class="size-28 rounded-[10px] border border-line bg-white p-[5px]" src="/{{ link.code }}/qr.svg" alt="{{ link.short_url }} のQRコード" width="112" height="112" loading="lazy">
+            <div>
+              <p class="mb-3 text-[13.5px] text-ink-2">印刷物やスライドに。読み取られたアクセスもここに集計されます。</p>
+              <a class="btn btn-sm" href="/{{ link.code }}/qr.svg" download="{{ link.code }}-qr.svg">SVGで保存</a>
+            </div>
+          </div>
+        </section>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  <p class="mt-[18px] text-[12.5px] text-muted">
+    人のクリックのみを集計しています（bot・プレビュー取得{% if report.bots %} {{ report.bots | num }} 件{% endif %}、短時間の連打は除外）。IP アドレスは保存していません。
+    このページは短縮URLを知っている人なら誰でも閲覧できます。
+  </p>
+</div>
+{% endblock %}

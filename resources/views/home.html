@@ -1,0 +1,236 @@
+{% extends "layouts.app" %}
+
+{% block meta %}
+  <meta property="og:title" content="{{ host }} — 長いURLを短く。クリックを見える化。">
+  <meta property="og:description" content="登録不要・無料の短縮URL。末尾に「+」をつけるだけでアクセス解析を誰でも見られます。">
+  <link rel="canonical" href="{{ app_url }}/">
+  {% if turnstile_site_key %}<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>{% endif %}
+{% endblock %}
+
+{% macro icon_chart(cls="size-4") %}<svg class="{{ cls }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>{% endmacro %}
+{% macro icon_copy() %}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg>{% endmacro %}
+
+{% block content %}
+<section class="relative pt-8 pb-10 text-center sm:pt-14">
+  <div class="pointer-events-none absolute inset-x-0 -top-32 -z-10 h-[520px]" aria-hidden="true"
+       style="background: radial-gradient(600px 260px at 50% 0%, color-mix(in srgb, var(--color-accent) 16%, transparent), transparent 70%), radial-gradient(420px 200px at 80% 30%, color-mix(in srgb, var(--color-warm) 10%, transparent), transparent 70%);"></div>
+  <div class="wrap">
+    <span class="pill">登録不要・無料</span>
+    <h1 class="mx-auto mt-[18px] mb-3.5 max-w-[14em] text-[clamp(34px,6.4vw,64px)] leading-[1.12] font-black tracking-[-.035em] text-balance [word-break:keep-all]">
+      長いURLを、短く。<br><span class="text-accent">クリックを、見える化。</span>
+    </h1>
+    <p class="mx-auto max-w-[34em] text-[clamp(15px,2.2vw,18px)] text-ink-2">
+      貼り付けてボタンを押すだけ。できた短縮URLの末尾に <code class="rounded-md bg-accent-soft px-1.5 py-px font-mono font-bold text-accent">+</code> をつければ、クリック数や参照元をいつでも誰でも確認できます。
+    </p>
+
+    {# htmx：送信すると #generator だけを差し替える。JS が無効でも通常の POST で動く。 #}
+    <div id="generator" class="mx-auto mt-9 max-w-[720px] text-left">
+      <form class="card p-2.5 focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/20"
+            method="post" action="/shorten" autocomplete="off"
+            hx-post="/shorten" hx-target="#generator" hx-select="#generator" hx-swap="outerHTML" hx-disabled-elt="find button">
+        {{ csrf_field() }}
+        <div class="absolute -left-[10000px] size-px overflow-hidden" aria-hidden="true">
+          <label>ウェブサイト <input type="text" name="website" tabindex="-1" autocomplete="off"></label>
+        </div>
+        <div class="flex flex-col gap-2.5 sm:flex-row">
+          <label class="sr-only" for="url">短縮したいURL</label>
+          <input id="url" type="text" name="url" inputmode="url" value="{{ old('url') }}" placeholder="長いURLを貼り付け"
+                 required maxlength="2048" spellcheck="false" autocapitalize="off" {% if not created %}autofocus{% endif %}
+                 class="h-[54px] min-w-0 flex-1 rounded-xl bg-transparent px-[18px] text-[17px] text-ink outline-none placeholder:text-muted sm:h-[60px]">
+          <button class="btn btn-primary h-[52px] w-full rounded-xl px-[26px] text-base sm:h-[60px] sm:w-auto" type="submit">
+            <svg class="htmx-indicator animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9" stroke-linecap="round"/></svg>
+            短くする
+          </button>
+        </div>
+        {% if turnstile_site_key %}
+          <div class="px-2 pt-2.5 pb-0.5"><div class="cf-turnstile" data-sitekey="{{ turnstile_site_key }}" data-language="ja" data-size="flexible"></div></div>
+        {% endif %}
+      </form>
+
+      {% if error("url") %}
+        <p class="mt-3 flex items-start gap-2.5 rounded-xl bg-bad-soft px-4 py-3 text-sm font-semibold text-bad" role="alert">
+          <svg class="mt-0.5 size-[18px] flex-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.01"/></svg>
+          {{ error("url") }}
+        </p>
+      {% endif %}
+
+      {% if created %}
+        <div id="result" class="card mt-5 grid scroll-mt-6 items-center gap-5 p-[22px] motion-safe:animate-[pop_.35s_ease] sm:grid-cols-[1fr_auto]">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 text-xs font-bold tracking-[.08em] text-good">
+              <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+              短縮URLができました
+            </div>
+            <a class="mono mt-1 mb-0.5 block font-mono text-[clamp(22px,4.4vw,30px)] font-bold tracking-tight break-all text-accent no-underline"
+               href="{{ created.short_url }}" target="_blank" rel="noopener">{{ created.short_url | replace("https://", "") | replace("http://", "") }}</a>
+            <div class="truncate text-[13px] text-muted" title="{{ created.url }}">→ {{ created.url }}</div>
+            <div class="mt-3.5 flex flex-wrap gap-2">
+              <button class="btn btn-primary btn-sm" type="button" data-copy="{{ created.short_url }}">{{ icon_copy() }}<span data-label>コピー</span></button>
+              <a class="btn btn-sm" href="{{ created.stats_url }}">{{ icon_chart() }}アクセス解析を見る</a>
+              <a class="btn btn-sm" href="/{{ created.code }}/qr.svg" download="{{ created.code }}-qr.svg">QRコード</a>
+            </div>
+          </div>
+          <img class="hidden size-[132px] rounded-xl border border-line bg-white p-1.5 sm:block" src="/{{ created.code }}/qr.svg" alt="{{ created.short_url }} のQRコード" width="132" height="132">
+        </div>
+      {% endif %}
+
+      {% if recent %}
+        <div class="mt-7">
+          <h2 class="mb-2 ml-1 text-[13px] font-bold text-muted">このブラウザで作った短縮URL</h2>
+          <ul class="card divide-y divide-line-2">
+            {% for link in recent %}
+              <li class="grid grid-cols-[auto_1fr_auto] items-center gap-3.5 px-4 py-3 sm:grid-cols-[auto_1fr_auto_auto]">
+                <a class="mono font-mono font-bold text-accent no-underline" href="{{ link.stats_url }}">/{{ link.code }}</a>
+                <span class="truncate text-[13px] text-muted" title="{{ link.url }}">{{ link.url }}</span>
+                <a class="inline-flex items-center gap-1.5 text-[13px] text-ink-2 tabular-nums no-underline" href="{{ link.stats_url }}" title="アクセス解析">
+                  {{ icon_chart("size-3.5 text-accent") }}{{ link.clicks | num }}
+                </a>
+                <button class="btn btn-sm hidden sm:inline-flex" type="button" data-copy="{{ link.short_url }}"><span data-label>コピー</span></button>
+              </li>
+            {% endfor %}
+          </ul>
+        </div>
+      {% endif %}
+    </div>
+
+    <p class="mx-auto mt-3.5 text-[13px] text-muted">作成した時点で<a class="text-muted" href="#faq">利用上の注意</a>に同意したものとみなします。悪用されたリンクは停止します。</p>
+  </div>
+</section>
+
+<section class="pt-[72px]" id="features">
+  <div class="wrap">
+    <div class="mx-auto mb-9 max-w-[36em] text-center">
+      <div class="eyebrow">Features</div>
+      <h2 class="mt-2.5 mb-2.5 text-[clamp(26px,4vw,38px)] leading-tight font-bold tracking-[-.03em] text-balance [word-break:keep-all]">シンプルなのに、ちゃんと分かる。</h2>
+      <p class="text-ink-2">アカウントも設定もいりません。必要なのは URL だけ。</p>
+    </div>
+    <div class="grid gap-4 md:grid-cols-3">
+      {% for f in [
+        {"title": "登録不要で、すぐ使える", "body": "URL を貼って「短くする」を押すだけ。6 文字の覚えやすい短縮URLとQRコードがその場でできあがります。", "icon": "M13 3L4 14h7l-1 7 9-11h-7l1-7z"},
+        {"title": "「+」でアクセス解析", "body": "短縮URLの末尾に + をつけるだけ。日別・時間帯・参照元・デバイスを、グラフで誰でも確認できます。", "icon": "M4 20V10M10 20V4M16 20v-7M22 20H2"},
+        {"title": "安心して使える設計", "body": "bot のクリックや連打は集計から除外。IP アドレスは保存せず、他の短縮サービスや危険な宛先への転送はブロックします。", "icon": "M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3zM8.5 12l2.5 2.5 4.5-5"},
+      ] %}
+        <div class="card p-[26px]">
+          <div class="mb-4 grid size-11 place-items-center rounded-xl bg-accent-soft text-accent">
+            <svg class="size-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="{{ f.icon }}"/></svg>
+          </div>
+          <h3 class="mb-1.5 text-lg font-bold tracking-tight">{{ f.title }}</h3>
+          <p class="text-[14.5px] text-ink-2">{{ f.body }}</p>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="pt-[72px]" id="analytics">
+  <div class="wrap grid items-center gap-7 md:grid-cols-[1fr_1.25fr]">
+    <div>
+      <div class="eyebrow">Analytics</div>
+      <h3 class="mt-2 mb-3 text-2xl leading-snug font-bold tracking-tight">シェアしたリンクが<br>どこで、いつ、どう読まれたか。</h3>
+      <p class="mb-4 text-ink-2">アクセス解析は短縮URLの末尾に「+」をつけたページで公開されます。チームやクライアントにもそのまま共有できます。</p>
+      <span class="card inline-flex items-center gap-0.5 px-4 py-2.5 font-mono text-lg shadow-none">{{ host }}/aB3xYz<b class="text-[22px] leading-none text-warm">+</b></span>
+      <ul class="mt-[18px] grid gap-2 text-[14.5px] text-ink-2">
+        {% for item in ["直近30日の日別クリックとユニーク訪問者", "よく見られる時間帯", "参照元（X・LINE・検索など）", "スマホ / PC、ブラウザ、OS、言語"] %}
+          <li class="flex items-center gap-2.5"><span class="size-1.5 flex-none rounded-full bg-accent"></span>{{ item }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+    <div class="card relative overflow-hidden p-[22px]" aria-hidden="true">
+      <div class="mb-3.5 flex items-baseline justify-between">
+        <div><div class="text-xs text-muted">総クリック</div><div class="text-3xl font-extrabold tracking-tight tabular-nums">12,480</div></div>
+        <div class="text-xs font-bold text-good">▲ 18% 直近7日</div>
+      </div>
+      <div class="flex h-[120px] items-end gap-1 border-b border-line">
+        {% for h in [22, 30, 26, 41, 38, 35, 52, 48, 44, 60, 57, 49, 66, 72, 61, 58, 70, 84, 78, 69, 75, 90, 82, 76, 88, 100, 92, 85, 80, 94] %}
+          <span class="flex-1 rounded-t {{ 'bg-accent' if loop.last else 'bg-accent-2' }}" style="height: {{ h }}%"></span>
+        {% endfor %}
+      </div>
+      <div class="mt-4 grid gap-2.5">
+        {% for row in [["x.com", 100, 41], ["LINE", 68, 28], ["google", 36, 15], ["ダイレクト", 29, 12]] %}
+          <div class="grid grid-cols-[80px_1fr_40px] items-center gap-2.5 text-[12.5px] text-ink-2">
+            <span>{{ row[0] }}</span><i class="block h-2 rounded bg-accent" style="width: {{ row[1] }}%"></i><em class="text-right not-italic text-muted tabular-nums">{{ row[2] }}%</em>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="pt-[72px]">
+  <div class="wrap">
+    <div class="mx-auto mb-9 max-w-[36em] text-center">
+      <div class="eyebrow">How it works</div>
+      <h2 class="mt-2.5 text-[clamp(26px,4vw,38px)] leading-tight font-bold tracking-[-.03em]">使い方は 3 ステップ。</h2>
+    </div>
+    <ol class="grid gap-4 md:grid-cols-3">
+      {% for step in [
+        ["URLを貼る", "短くしたいページのURLを上の入力欄に貼り付けます。https:// は省略してもOK。"],
+        ["短縮URLをシェア", "できたURLをコピー、またはQRコードを保存して、SNSや印刷物で共有します。"],
+        ["「+」で効果を確認", "末尾に + をつけたページで、クリックの推移や参照元をチェックします。"],
+      ] %}
+        <li class="card p-6">
+          <span class="mb-3.5 grid size-7 place-items-center rounded-lg bg-ink font-mono text-[13px] font-extrabold text-paper">{{ loop.index }}</span>
+          <h3 class="mb-1 text-[17px] font-bold">{{ step[0] }}</h3>
+          <p class="text-sm text-ink-2">{{ step[1] }}</p>
+        </li>
+      {% endfor %}
+    </ol>
+  </div>
+</section>
+
+<section class="pt-[72px]" id="faq">
+  <div class="wrap">
+    <div class="mx-auto mb-9 max-w-[36em] text-center">
+      <div class="eyebrow">FAQ</div>
+      <h2 class="mt-2.5 text-[clamp(26px,4vw,38px)] leading-tight font-bold tracking-[-.03em]">よくある質問</h2>
+    </div>
+    <div class="mx-auto max-w-[760px]">
+      {% for qa in [
+        ["本当に無料・登録なしで使えますか？", "はい。アカウント登録やログインは不要です。ただし乱用を防ぐため、同じ環境からの作成数には上限（1 分あたり・1 日あたり）があります。"],
+        ["アクセス解析は誰が見られますか？", "短縮URLを知っている人なら誰でも、末尾に「+」をつけたページで閲覧できます。解析ページには転送先URLも表示されるため、他人に知られたくない情報を含むURLは短縮しないでください。"],
+        ["どんなクリックが集計されますか？", "人のクリックだけを集計します。検索エンジンやSNSのプレビュー取得などの bot、同じ人による短時間の連打は除外します。IP アドレスそのものは保存せず、復元できない形に変換してユニーク数の計算にだけ使います。"],
+        ["短縮URLに有効期限はありますか？ 削除はできますか？", "有効期限はありません。作成者を識別する仕組みがないため、利用者による編集・削除はできません。問題のあるリンクは運営者が停止します。"],
+        ["短縮できないURLはありますか？", "http / https 以外のURL、他の短縮サービスのURL、社内ネットワークなどの内部アドレス、ID・パスワードを含むURLは短縮できません。フィッシングやマルウェア配布、スパムなどへの利用は禁止で、見つけ次第停止します。"],
+      ] %}
+        <details class="group border-b border-line py-1" {% if loop.first %}open{% endif %}>
+          <summary class="flex cursor-pointer list-none justify-between gap-4 px-1 py-4 font-bold [&::-webkit-details-marker]:hidden">
+            {{ qa[0] }}
+            <span class="font-mono text-xl leading-none text-muted transition-transform group-open:rotate-45" aria-hidden="true">+</span>
+          </summary>
+          <p class="mx-1 mb-[18px] text-[15px] text-ink-2">{{ qa[1] }}</p>
+        </details>
+      {% endfor %}
+    </div>
+
+    <div class="card mt-[72px] border-ink bg-ink px-7 py-10 text-center text-paper">
+      <h2 class="mb-2 text-[clamp(22px,3.6vw,30px)] font-bold tracking-tight">さっそく短縮してみる</h2>
+      <p class="mb-5 opacity-75">URLを貼るだけ。数秒で終わります。</p>
+      <a class="btn border-paper bg-paper text-ink" href="#url">URLを入力する ↑</a>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block styles %}
+  <style type="text/tailwindcss">
+    @keyframes pop { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+  </style>
+{% endblock %}
+
+{% block scripts %}
+  <script>
+    // 結果カードへスクロールし、Turnstile を描き直す（htmx の差し替え後と、通常の POST 後の両方）。
+    function settleGenerator() {
+      const result = document.getElementById('result');
+      if (result) result.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      else if (document.querySelector('#generator [role=alert]')) document.getElementById('url')?.focus();
+      if (window.turnstile) {
+        document.querySelectorAll('#generator .cf-turnstile:empty').forEach((el) => window.turnstile.render(el));
+      }
+    }
+    document.addEventListener('htmx:afterSettle', (event) => {
+      if (event.detail.target?.id === 'generator' || event.target?.id === 'generator') settleGenerator();
+    });
+    {% if created or error("url") %}settleGenerator();{% endif %}
+  </script>
+{% endblock %}

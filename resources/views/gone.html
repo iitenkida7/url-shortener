@@ -1,0 +1,6 @@
+{% extends "errors.layout" %}
+{% block title %}このリンクは停止されています — {{ host }}{% endblock %}
+{% block code %}410{% endblock %}
+{% block heading %}このリンクは停止されています{% endblock %}
+{% block body %}利用上の注意に反する使い方が確認されたため、この短縮URLは無効化されました。{% endblock %}
+{% block action %}{{ host }} トップへ{% endblock %}
