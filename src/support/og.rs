@@ -79,12 +79,12 @@ fn wrap(text: &str, max: usize) -> Vec<String> {
         }
         let mut cost = (2 * width(&head) as i64 - total).abs();
         if " 、。，．！？!?,.・".contains(chars[i - 1]) {
-            cost -= 8;
+            cost -= 12;
         } else if "のはをにがでともへ".contains(chars[i - 1])
             && !"ゃゅょっャュョッー".contains(chars[i])
         {
             // 助詞のあと（文節の切れ目）で切れやすく。
-            cost -= 4;
+            cost -= 9;
         }
         if best.is_none_or(|(c, _)| cost < c) {
             best = Some((cost, i));
