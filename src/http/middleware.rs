@@ -4,6 +4,8 @@ use laravel::axum::http::HeaderValue;
 use laravel::axum::http::header::{self, HeaderName};
 use laravel::http::{Next, Request, Response, middleware};
 
+use crate::support::lang::Locale;
+
 /// 外部から読むのは CDN（Tailwind・htmx、SRI つき）と Turnstile（任意）だけ。
 /// htmx の eval 系機能は無効化しているので `unsafe-eval` は許可しない。
 const CONTENT_SECURITY_POLICY: &str = "default-src 'self'; \
@@ -38,5 +40,21 @@ pub async fn security_headers(request: Request, next: Next) -> Response {
             "max-age=31536000; includeSubDomains",
         );
     }
+    response
+}
+
+/// 言語を決めてビューに渡す（`locale`）。キャッシュが言語ごとに分かれるよう `Vary` を付ける。
+#[middleware]
+pub async fn localize(request: Request, next: Next) -> Response {
+    let locale = Locale::from_accept_language(request.header(header::ACCEPT_LANGUAGE));
+    laravel::view::share("locale", locale);
+
+    let mut response = next.run(request).await;
+    let headers = response.headers_mut();
+    headers.append(header::VARY, HeaderValue::from_static("Accept-Language"));
+    headers.insert(
+        header::CONTENT_LANGUAGE,
+        HeaderValue::from_static(locale.code()),
+    );
     response
 }

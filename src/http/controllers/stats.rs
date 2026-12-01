@@ -10,8 +10,9 @@ use crate::http::controllers::links::gone;
 use crate::http::resources::LinkResource;
 use crate::models::Link;
 use crate::support::analytics;
+use crate::support::lang::Locale;
 
-pub async fn show(settings: &Shortener, code: &str) -> laravel::Result<Response> {
+pub async fn show(settings: &Shortener, locale: Locale, code: &str) -> laravel::Result<Response> {
     let Some(link) = Link::find_by_code(code).await? else {
         return Err(laravel::abort(404));
     };
@@ -19,7 +20,7 @@ pub async fn show(settings: &Shortener, code: &str) -> laravel::Result<Response>
         return Ok(gone());
     }
 
-    let report = analytics::report(settings, link.id).await?;
+    let report = analytics::report(settings, locale, link.id).await?;
     let link = LinkResource::from(link);
     let tz = settings.timezone.clone();
     let days = analytics::DAYS;

@@ -24,6 +24,7 @@ pub fn configure() -> ApplicationBuilder {
             }
             middleware.trust_hosts(hosts);
             middleware.web(|web| {
+                web.append(crate::http::middleware::localize);
                 web.append(crate::http::middleware::security_headers);
             });
         })
@@ -49,8 +50,16 @@ pub fn configure() -> ApplicationBuilder {
             );
             views.share("abuse_contact", settings.abuse_contact());
             views.minijinja(|environment| {
-                environment.add_filter("num", crate::support::format::thousands);
-                environment.add_filter("ago", crate::support::format::ago);
+                use crate::support::format;
+                environment.add_function("__", format::translate);
+
+                environment.add_filter("num", format::thousands);
+                environment.add_filter(
+                    "ago",
+                    |state: &laravel::view::minijinja::State, value: String| {
+                        format::ago(format::view_locale(state), &value)
+                    },
+                );
             });
         })
         .with_routing(|routing, config| {

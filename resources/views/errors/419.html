@@ -1,5 +1,5 @@
 {% extends "errors.layout" %}
-{% block title %}ページの有効期限が切れました — {{ host }}{% endblock %}
+{% block title %}{{ __("Page expired — :host", host=host) }}{% endblock %}
 {% block code %}419{% endblock %}
-{% block heading %}ページの有効期限が切れました{% endblock %}
-{% block body %}しばらく操作がなかったため、送信を受け付けられませんでした。ページを開き直してもう一度お試しください。{% endblock %}
+{% block heading %}{{ __("This page has expired") }}{% endblock %}
+{% block body %}{{ __("The page was open for a while, so we couldn’t accept the submission. Please reload the page and try again.") }}{% endblock %}

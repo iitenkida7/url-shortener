@@ -1,6 +1,6 @@
 {% extends "errors.layout" %}
-{% block title %}ページが見つかりません — {{ host }}{% endblock %}
+{% block title %}{{ __("Page not found — :host", host=host) }}{% endblock %}
 {% block code %}404{% endblock %}
-{% block heading %}この短縮URLは見つかりません{% endblock %}
-{% block body %}URLが間違っているか、存在しないリンクです。大文字・小文字も区別されます。{% endblock %}
-{% block action %}短縮URLを作る{% endblock %}
+{% block heading %}{{ __("This short link doesn’t exist") }}{% endblock %}
+{% block body %}{{ __("The URL may be mistyped, or the link doesn’t exist. Codes are case-sensitive.") }}{% endblock %}
+{% block action %}{{ __("Create a short link") }}{% endblock %}

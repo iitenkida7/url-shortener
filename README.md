@@ -1,46 +1,58 @@
-# clk.jp — 短縮URL & 公開アクセス解析
+# clk.jp — short links with public analytics
 
-[Laravel for Rust](https://crates.io/crates/laravel-rust)（`laravel-rust` 0.1.1）+ SQLite で動く、登録不要の URL 短縮サービス。
+A free, no-sign-up URL shortener built with [Laravel for Rust](https://crates.io/crates/laravel-rust) (`laravel-rust` 0.1.1) and SQLite.
+Live at **https://clk.jp**.
 
-- **`/`** — LP 兼 生成ページ。URL を貼って「短くする」だけ（`https://` は省略可）
-- **`/{code}`** — 元の URL へ 302 転送し、クリックを記録
-- **`/{code}+`** — 誰でも見られるアクセス解析（日別・時間帯・参照元・デバイス・ブラウザ・OS・言語）
-- **`/{code}/qr.svg`** — QR コード
+- **`/`** — landing page and link generator. Paste a URL and hit “Shorten” (`https://` is optional).
+- **`/{code}`** — redirects (302) to the destination and records the click.
+- **`/{code}+`** — public analytics anyone can view: daily clicks, hour of day, referrers, devices, browsers, OS and languages.
+- **`/{code}/qr.svg`** — QR code.
 
-旧 [clk.jp](https://github.com/iitenkida7/clk.jp)（Laravel/PHP）の作り直し。
+English by default; Japanese when the browser’s `Accept-Language` prefers `ja`.
+A rewrite of the original [clk.jp](https://github.com/iitenkida7/clk.jp) (Laravel / PHP).
 
-## フロントエンド
+## Social previews (OGP)
 
-Rust 以外のビルドはしない方針なので、CDN（jsDelivr・バージョン固定・SRI つき）から読み込む。
+When a short link is posted on X, Facebook, LINE, Slack, Discord and others, **the destination’s OGP card (title, description, image) is shown**:
+their preview bots follow the 302 redirect and read the destination page.
 
-- **Tailwind CSS v4**（`@tailwindcss/browser`）— デザイントークンは `layouts/app.html` の `@theme`、ダークモードは同じ変数の上書き。`.btn` `.card` などは `@layer components`
-- **htmx 2** — 短縮フォームは `#generator` だけを差し替える（JS 無効時は通常の POST で同じ動き）。`allowEval: false` にして CSP に `unsafe-eval` を入れない
+- Bots get the same 302 as people. Their visits are recorded but not counted as clicks.
+- `robots.txt` allows crawling (X’s bot honors robots.txt and shows no card if blocked). Analytics pages are `noindex`.
+- Preview bots come from few IPs in bursts, so redirects have a looser rate limit than pages.
 
-ブラウザ版 Tailwind はコンソールに「本番非推奨」の警告を出す。気になるようになったら Tailwind CLI のスタンドアロンバイナリで CSS を事前生成する形に置き換える。
+## Abuse prevention
 
-## SNS での OGP（リンクカード）
-
-短縮URLを SNS に貼ると、**転送先ページの OGP（タイトル・説明・画像）がそのまま表示される**。
-X・Facebook・LINE・Slack・Discord などのプレビュー取得 bot は 302 転送を追いかけて転送先の OGP を読むため。
-
-- bot にも人と同じく 302 で転送する（bot のアクセスは記録するがクリック数には数えない）
-- `robots.txt` はクロールを許可する（X の bot は robots.txt を守るため、禁止するとカードが出ない）。解析ページは `noindex`
-- プレビュー bot は少数の IP から大量に来るので、転送はページより緩い上限にしている
-
-## 乱用対策
-
-| 対策 | 内容 |
+| Measure | Details |
 |---|---|
-| URL ポリシー | http/https のみ。他の短縮サービス・自ドメイン・内部アドレス（localhost / プライベート IP / `.local` 等）・ID/パスワード入り URL を拒否。`BLOCKED_DOMAINS` で追加可 |
-| レート制限 | 作成は IP 単位で 1 分 5 件・1 日 50 件、全体で 1 時間 600 件（画面で案内）。ページは IP 単位で 1 分 240 回、転送はその 10 倍（`Throttle`、超過は 429） |
-| bot 対策 | ハニーポット欄、フォーム表示から 1.2 秒未満の送信を拒否、CSRF。任意で Cloudflare Turnstile |
-| 集計の汚染防止 | bot / プレビュー取得は集計から除外、同じ訪問者の連打（1 分 3 回超）は数えない |
-| プライバシー | IP は保存しない（`APP_KEY` をソルトにした不可逆ハッシュのみ） |
-| 停止 | `links:block` コマンドで即停止（410 を返す） |
-| ヘッダー | CSP・Referrer-Policy・Permissions-Policy、本番は HSTS（`http/middleware.rs`） |
-| データ整理 | bot のクリック記録は 14 日で自動削除（サーバー内の tick、6 時間ごと） |
+| URL policy | http/https only. Rejects other shorteners, this service’s own domain, internal addresses (localhost, private IPs, `.local`, …) and URLs with credentials. Add more with `BLOCKED_DOMAINS` |
+| Rate limits | Creation: 5/min and 50/day per IP, 600/hour overall (shown on the page). Requests: 240/min per IP for pages and 10× that for redirects (`Throttle`, 429 when exceeded) |
+| Bot protection | Honeypot field, rejects submissions less than 1.2 s after the form was shown, CSRF. Optional Cloudflare Turnstile |
+| Clean analytics | Bots and link previews are excluded; repeat clicks by the same visitor (over 3/min) aren’t counted |
+| Privacy | IP addresses are never stored — only an irreversible hash salted with `APP_KEY` |
+| Moderation | `links:block` disables a link immediately (410) |
+| Headers | CSP, Referrer-Policy, Permissions-Policy, and HSTS in production (`src/http/middleware.rs`) |
+| Housekeeping | Bot clicks older than 14 days are deleted automatically (an in-server tick every 6 hours) |
 
-## ローカル開発
+## Frontend
+
+No build step other than Rust: assets come from a CDN (jsDelivr, pinned versions with SRI).
+
+- **Tailwind CSS v4** (`@tailwindcss/browser`) — design tokens live in `@theme` in `layouts/app.html`; dark mode overrides the same variables. Shared pieces (`.btn`, `.card`, …) are in `@layer components`.
+- **htmx 2** — the shorten form swaps only `#generator` (it falls back to a normal POST without JavaScript). `allowEval: false`, so the CSP has no `unsafe-eval`.
+
+The browser build of Tailwind logs a “not for production” warning in the console. If that ever matters, pre-build the CSS with the standalone Tailwind CLI binary.
+
+## Localization
+
+Laravel-style JSON translations: the key is the English text, and `lang/ja.json` holds the Japanese.
+Missing keys fall back to English.
+
+- Templates: `{{ __("Shorten") }}`, with placeholders `{{ __("Last click :ago", ago=...) }}`
+- Rust: `support::lang::translate(locale, "...")` / `trans(locale, "...", &[("name", value)])`
+- The `localize` middleware picks the locale from `Accept-Language` (Japanese only when it is the top preference), shares it with views as `locale`, and sends `Content-Language` and `Vary: Accept-Language`.
+- Stored analytics values are language-neutral keys (`mobile`, `desktop`, …) and are translated when displayed.
+
+## Local development
 
 ```bash
 cp .env.example .env
@@ -50,91 +62,86 @@ cargo run            # http://127.0.0.1:8000
 cargo test
 ```
 
-rustc 1.99 以上が必要。
+Requires rustc 1.99 or later.
 
-## デプロイ（Fly.io）
+## Deployment (Fly.io)
 
-構成は `engawa_prod` と同じ流儀：`fly.toml` + GitHub Actions（`.github/workflows/deploy.yml`）。
-SQLite をボリューム `/data` に置くので **必ず 1 インスタンス**（CI で `fly scale count 1` を強制）。
+Same approach as `engawa_prod`: `fly.toml` plus GitHub Actions (`.github/workflows/deploy.yml`).
+SQLite lives on the volume at `/data`, so **always run a single machine** (the workflow runs `fly scale count 1` on every deploy).
 
-### 初回セットアップ（ローカルで 1 回だけ）
+### First-time setup
 
-```bash
-fly apps create clk-jp
-fly volumes create clk_data --region nrt --size 1 --app clk-jp
+No CLI needed — just register one token.
 
-# シークレット（APP_KEY はセッション暗号化と IP ハッシュのソルト。変えると過去のユニーク判定がリセットされる）
-fly secrets set APP_KEY="$(cargo run -q -- key:generate --show)" --app clk-jp
-# 任意
-# fly secrets set ABUSE_CONTACT=abuse@clk.jp TURNSTILE_SITE_KEY=... TURNSTILE_SECRET_KEY=... --app clk-jp
+1. Fly dashboard → **Tokens** → create an org token.
+2. GitHub repository → Settings → Secrets and variables → Actions → **New repository secret**
+   - Name: `FLY_API_TOKEN`, Secret: the token from step 1
+   - The org is detected from the token. To pick one explicitly, add a `FLY_ORG` variable (the org slug).
+3. Actions → `deploy` → **Run workflow** (after that, every push to `main` deploys).
 
-# 独自ドメイン
-fly certs add clk.jp --app clk-jp      # 表示された A / AAAA レコードを DNS に設定
+On the first run the workflow creates the `clk-jp` app, the `clk_data` volume (nrt, 1 GB) and a random `APP_KEY` (masked in logs) if they don’t exist.
+Later runs only deploy, then run `fly scale count 1` and check `https://clk-jp.fly.dev/up`.
+Without `FLY_API_TOKEN` the deploy is skipped with a warning.
 
-# デプロイ用トークン → リポジトリの Actions secret
-fly tokens create deploy -a clk-jp
-gh secret set FLY_API_TOKEN --repo iitenkida7/url-shortener
-```
+For the custom domain, add a certificate (dashboard → Certificates, or `fly certs add clk.jp --app clk-jp`) and set the A / AAAA records it shows in DNS.
 
-以降は `main` に push すると自動デプロイ（手動なら Actions → `deploy` → Run workflow）。
-デプロイ後に `https://clk-jp.fly.dev/up` と `/` を確認する。
+### Environment variables
 
-### 環境変数
+Defaults are in `[env]` in `fly.toml`; secrets go in `fly secrets`.
 
-`fly.toml` の `[env]` に既定値あり。秘密情報は `fly secrets`。
-
-| 変数 | 既定 | 説明 |
+| Variable | Default | Description |
 |---|---|---|
-| `APP_URL` | `https://clk.jp` | 短縮 URL の表示に使う公開 URL |
-| `APP_KEY` | — | **必須（secret）** |
-| `TRUSTED_PROXIES` | 私設アドレス帯 | `X-Forwarded-For` を信じるプロキシ（Fly のエッジ） |
-| `COUNTRY_HEADER` | なし | 国コードのヘッダー（Cloudflare 経由なら `cf-ipcountry`） |
-| `CREATE_PER_MINUTE` / `CREATE_PER_DAY` / `CREATE_GLOBAL_PER_HOUR` | 5 / 50 / 600 | 作成のレート制限 |
-| `REQUESTS_PER_MINUTE` | 240 | 1 IP あたりの全リクエスト上限 |
-| `BLOCKED_DOMAINS` | なし | 追加でブロックするドメイン（カンマ区切り） |
-| `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` | なし | 両方設定で Turnstile 有効 |
-| `ABUSE_CONTACT` | なし | 不正報告先（フッターに表示） |
-| `TRUSTED_HOSTS` | `*.fly.dev` | `APP_URL` のホスト以外に許可するホスト |
-| `DISPLAY_TIMEZONE` | `Asia/Tokyo` | 解析の日付・時間帯の基準 |
+| `APP_URL` | `https://clk.jp` | Public URL used to display short links |
+| `APP_KEY` | — | **Required (secret).** Encrypts sessions and salts IP hashes; changing it resets unique-visitor matching |
+| `TRUSTED_PROXIES` | private ranges | Proxies whose `X-Forwarded-For` is trusted (Fly’s edge) |
+| `COUNTRY_HEADER` | none | Header carrying the country code (`cf-ipcountry` behind Cloudflare) |
+| `CREATE_PER_MINUTE` / `CREATE_PER_DAY` / `CREATE_GLOBAL_PER_HOUR` | 5 / 50 / 600 | Creation rate limits |
+| `REQUESTS_PER_MINUTE` | 240 | Requests per IP for pages (redirects get 10×) |
+| `BLOCKED_DOMAINS` | none | Extra domains to block (comma-separated, subdomains included) |
+| `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` | none | Set both to enable Turnstile |
+| `ABUSE_CONTACT` | none | Abuse report address shown in the footer |
+| `TRUSTED_HOSTS` | `*.fly.dev` | Hosts accepted besides the `APP_URL` host |
+| `DISPLAY_TIMEZONE` | `Asia/Tokyo` | Time zone for dates and hours in analytics |
 
-## 運用
+## Operations
 
 ```bash
-fly ssh console -C "/app/clk links:recent --limit 50"     # 最近作られたリンク
-fly ssh console -C "/app/clk links:block abc123"          # 1 件停止
-fly ssh console -C "/app/clk links:block abc123 --creator" # 同じ作成者のリンクを全停止
-fly ssh console -C "/app/clk links:block example.com --host" # 宛先ドメインごと停止
-fly ssh console -C "/app/clk links:unblock abc123"        # 解除
-fly ssh console -C "sqlite3 /data/clk.sqlite"              # 直接 SQL
+fly ssh console -C "/app/clk links:recent --limit 50"        # recently created links
+fly ssh console -C "/app/clk links:block abc123"             # disable one link
+fly ssh console -C "/app/clk links:block abc123 --creator"   # disable every link by the same creator
+fly ssh console -C "/app/clk links:block example.com --host" # disable every link to a domain
+fly ssh console -C "/app/clk links:unblock abc123"           # re-enable
+fly ssh console -C "sqlite3 /data/clk.sqlite"                # raw SQL
 ```
 
-バックアップ：`fly ssh sftp get /data/clk.sqlite`（ボリュームのスナップショットも Fly 側で日次取得される）。
+Backups: `fly ssh sftp get /data/clk.sqlite` (Fly also snapshots volumes daily).
 
-## 構成
+## Project layout
 
-Laravel for Rust の流儀に沿った構成。アプリ本体はライブラリクレート `app`、バイナリ `clk` は `app::configure().run()` だけ。
+Follows Laravel for Rust conventions: the app is the library crate `app`; the `clk` binary only calls `app::configure().run()`.
 
 ```
 src/
-  main.rs                 エントリポイント（app::configure().run()）
-  lib.rs                  クレート `app`
-  app.rs                  Application::configure() の組み立て（ミドルウェア・ビュー・ルート・マイグレーション）
-  config.rs               設定セクション `Shortener`（#[derive(Section)]、自動で登録）
-  routes/web.rs           web ルート（Throttle つき）
+  main.rs                 entry point (app::configure().run())
+  lib.rs                  the `app` crate
+  app.rs                  Application::configure(): middleware, views, routes, migrations, ticks
+  config.rs               `Shortener` config section (#[derive(Section)], discovered automatically)
+  routes/web.rs           web routes (with Throttle)
   http/
-    controllers/          home（LP・作成）/ links（転送・QR）/ stats（解析）
-    requests/             フォーム入力（#[laravel::input]）
-    resources.rs          ビューに渡す形
-  models/                 Link / Click（#[model]）
-  console/links.rs        #[command] 関数（links:block / unblock / recent、自動で登録）
-  http/middleware.rs      セキュリティヘッダー（#[middleware]）
-  support/                abuse（乱用対策）/ analytics（UA 判定・集計）/ format（ビュー用フィルター）/ maintenance（定期整理）
-  testing.rs              テスト用アプリ（#[laravel::test] が使う。インメモリ SQLite + refresh_database）
-database/migrations/      マイグレーション
-resources/views/          MiniJinja テンプレート（LP・解析・410、errors/ に 404・419・429・4xx・5xx）
-tests/                    HTTP・コンソールの機能テスト
+    controllers/          home (landing page, create) / links (redirect, QR) / stats (analytics)
+    requests/             form input (#[laravel::input])
+    resources.rs          view models
+    middleware.rs         localize + security headers (#[middleware])
+  models/                 Link / Click (#[model])
+  console/links.rs        #[command] functions (links:block / unblock / recent, discovered automatically)
+  support/                abuse / analytics / format (view helpers) / lang (i18n) / maintenance
+  testing.rs              test app for #[laravel::test] (in-memory SQLite + refresh_database)
+database/migrations/      migrations
+lang/ja.json              Japanese translations
+resources/views/          MiniJinja templates (landing page, analytics, 410; errors/ for 404, 419, 429, 4xx, 5xx)
+tests/                    HTTP and console feature tests
 ```
 
-- クライアント IP はフレームワークの `request.ip()`（`trust_proxies` で Fly のエッジを信頼）
-- `host`・`abuse_contact` は `ViewConfig::share` で全ビューに共有
-- `app` クレートの設定セクション・コマンドはフレームワークが自動で見つける（`discover` 呼び出し不要）
+- Client IPs come from the framework’s `request.ip()` (`trust_proxies` trusts Fly’s edge).
+- `host` and `abuse_contact` are shared with every view via `ViewConfig::share`.
+- Config sections and commands in the `app` crate are discovered by the framework (no `discover` calls needed).

@@ -12,6 +12,7 @@ use crate::http::requests::ShortenRequest;
 use crate::http::resources::LinkResource;
 use crate::models::Link;
 use crate::support::abuse;
+use crate::support::lang::{Locale, translate};
 
 /// ブラウザごとに覚えておく「最近作ったリンク」の数。
 const RECENT_LIMIT: usize = 8;
@@ -46,6 +47,7 @@ pub async fn store(
     request: Request,
 ) -> laravel::Result<Redirect> {
     let ip = request.ip();
+    let locale = Locale::from_accept_language(request.header("accept-language"));
     let input: ShortenRequest = request.validate().await?;
     let creator = abuse::fingerprint(&ip.to_string());
 
@@ -58,19 +60,19 @@ pub async fn store(
         .is_some_and(|v| !v.trim().is_empty())
         || too_fast
     {
-        invalid!(url => "送信を受け付けられませんでした。ページを再読み込みしてもう一度お試しください。");
+        invalid!(url => translate(locale, "We couldn't accept that submission. Please reload the page and try again."));
     }
 
     let (url, host) = match abuse::check_url(&settings, input.url.as_deref().unwrap_or_default()) {
         Ok(checked) => checked,
-        Err(message) => invalid!(url => message),
+        Err(message) => invalid!(url => translate(locale, message)),
     };
 
     if !abuse::verify_turnstile(&settings, input.turnstile.as_deref(), ip).await? {
-        invalid!(url => "ロボットでないことの確認に失敗しました。もう一度お試しください。");
+        invalid!(url => translate(locale, "We couldn't verify that you're human. Please try again."));
     }
     if let Some(message) = abuse::creation_limit(&settings, &creator).await? {
-        invalid!(url => message);
+        invalid!(url => translate(locale, message));
     }
 
     let code = Link::generate_code().await?;
