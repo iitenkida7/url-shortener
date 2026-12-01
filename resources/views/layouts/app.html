@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{% block title %}{{ __(":host — Put anything after the slash", host=host) }}{% endblock %}</title>
   <meta name="description" content="{% block description %}{{ __("Make a URL with any word you like and put a letter, voice message, poll, message board or link in it. First come, first served.") }}{% endblock %}">
-  <meta name="theme-color" content="#fff4f9">
+  <meta name="theme-color" content="#e4e4e7">
   <meta name="color-scheme" content="light">
   {# シェアされたときの見え方。ページごとに og_* ブロックで上書きする。画像は /og.png と /{code}/og.png。 #}
   <meta property="og:site_name" content="{{ host }}">
@@ -35,15 +35,15 @@
           integrity="sha384-Akqfrbj/HpNVo8k11SXBb6TlBWmXXlYQrCSqEWmyKJe+hDm3Z/B2WVG4smwBkRVm" crossorigin="anonymous"></script>
 
   <style type="text/tailwindcss">
-    /* デザイントークン：ミルクピンク × ラベンダー × ミント。ライトのみ。 */
+    /* デザイントークン：落ち着いたグレーの地に白い面。色は文字とボタンだけ。ライトのみ。 */
     @theme {
-      --color-paper: #fff4f9;
+      --color-paper: #e4e4e7;
       --color-surface: #ffffff;
       --color-ink: #3a1d48;
       --color-ink-2: #6a4c78;
       --color-muted: #a089aa;
-      --color-line: #f5d6e6;
-      --color-line-2: #fbe8f1;
+      --color-line: #d4d4d8;
+      --color-line-2: #ececef;
       --color-accent: #ff4f9a;
       --color-on-accent: #ffffff;
       --color-accent-soft: #ffe0ee;
@@ -60,21 +60,22 @@
       --color-bad-soft: #ffe3ec;
       --font-sans: "Zen Maru Gothic", -apple-system, BlinkMacSystemFont, "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif;
       --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-      --shadow-card: 0 1px 0 rgb(255 255 255 / .8) inset, 0 10px 30px -14px rgb(214 64 140 / .28);
       --shadow-puffy: 0 2px 0 rgb(255 255 255 / .55) inset, 0 8px 18px -6px rgb(255 79 154 / .55);
       --radius-card: 26px;
     }
 
     @layer base {
-      /* ダークモードは使わない（女子高生向けのパステルを常に表示）。 */
-      :root { color-scheme: light; }
+      /* ダークモードは使わない。 */
+      :root { color-scheme: light; --deco: rgb(255 255 255 / .12); }
+      /* 濃い地の上に飾りを置くときは黒 9%。 */
+      [data-tone="dark"] { --deco: rgb(0 0 0 / .09); }
       body { font-feature-settings: "palt"; }
       .mono, code, kbd { font-feature-settings: normal; }
     }
 
     @layer components {
       .wrap { @apply mx-auto w-full max-w-[1040px] px-5; }
-      .card { @apply rounded-[var(--radius-card)] border border-line bg-surface shadow-[var(--shadow-card)]; }
+      .card { @apply rounded-[var(--radius-card)] bg-surface; }
       .btn {
         @apply inline-flex h-11 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-full border-2 border-line
                bg-surface px-5 text-sm font-bold text-ink no-underline transition
@@ -88,7 +89,7 @@
       .btn.copied { @apply border-good bg-good bg-none text-white; }
       .eyebrow { @apply text-xs font-black uppercase tracking-[.16em] text-accent; }
       .pill { @apply inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1 text-xs font-bold text-accent; }
-      .sticker { @apply inline-grid place-items-center rounded-2xl bg-surface text-2xl shadow-[var(--shadow-card)] ring-2 ring-white/70; }
+      .sticker { @apply inline-grid place-items-center rounded-2xl bg-surface text-2xl; }
       .field {
         @apply block w-full rounded-2xl border-2 border-line bg-white px-4 py-3 text-[17px] text-[#3a1d48] outline-none
                placeholder:text-[#b9a3c2] focus:border-accent focus:ring-4 focus:ring-accent/20;
@@ -120,12 +121,20 @@
   {% block styles %}{% endblock %}
 </head>
 <body class="min-h-dvh bg-paper font-sans text-base/[1.75] font-medium text-ink antialiased">
-  {# 背景のふんわりグラデ #}
-  <div class="pointer-events-none fixed inset-0 -z-10" aria-hidden="true"
-       style="background:
-         radial-gradient(520px 340px at 0% 0%, color-mix(in srgb, var(--color-accent) 14%, transparent), transparent 70%),
-         radial-gradient(520px 340px at 100% 10%, color-mix(in srgb, var(--color-lavender) 16%, transparent), transparent 70%),
-         radial-gradient(600px 400px at 50% 100%, color-mix(in srgb, var(--color-mint) 10%, transparent), transparent 70%);"></div>
+  {# 背景の飾り：意味のない図形を薄く。文字やカードより後ろで、クリックは拾わない。 #}
+  <div class="pointer-events-none fixed inset-0 -z-10 overflow-hidden text-[var(--deco)] select-none" aria-hidden="true">
+    {# 四分円 #}
+    <svg class="absolute top-0 left-0 size-56 sm:size-80" viewBox="0 0 100 100"><path d="M0 0H100A100 100 0 0 1 0 100Z" fill="currentColor"/></svg>
+    {# 点々のグリッド #}
+    <svg class="absolute top-[18%] right-[4%] w-40 sm:w-56" viewBox="0 0 120 96">
+      <defs><pattern id="deco-dots" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="3" fill="currentColor"/></pattern></defs>
+      <rect width="120" height="96" fill="url(#deco-dots)"/>
+    </svg>
+    {# 輪っか #}
+    <svg class="absolute bottom-[8%] left-[-40px] size-60 sm:size-80" viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="none" stroke="currentColor" stroke-width="14"/></svg>
+    {# 角丸の棒 #}
+    <div class="absolute right-[-40px] bottom-[24%] h-12 w-64 -rotate-[24deg] rounded-full bg-current sm:h-16 sm:w-96"></div>
+  </div>
 
   <header class="pt-[max(14px,env(safe-area-inset-top))] pb-3">
     <div class="wrap flex items-center justify-between gap-4">
@@ -147,7 +156,7 @@
     {% block content %}{% endblock %}
   </main>
 
-  <footer class="mt-16 border-t-2 border-dashed border-line pt-7 pb-[max(40px,env(safe-area-inset-bottom))] text-[13px] text-muted sm:mt-24">
+  <footer class="mt-16 border-t border-line pt-7 pb-[max(40px,env(safe-area-inset-bottom))] text-[13px] text-muted sm:mt-24">
     <div class="wrap flex flex-wrap justify-between gap-x-6 gap-y-3">
       <span>{{ __("© :host — put anything after the slash ✦", host=host) }}</span>
       <span>

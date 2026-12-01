@@ -30,7 +30,7 @@
       {{ csrf_field() }}
       {% for q in data.questions %}
         {% set qi = loop.index0 %}
-        <fieldset class="rounded-2xl border-2 border-line p-4">
+        <fieldset class="border-b border-line pb-5">
           <legend class="px-1 font-black">Q{{ loop.index }}. {{ q.text }}</legend>
           <div class="mt-1 grid gap-2">
             {% for c in q.choices %}

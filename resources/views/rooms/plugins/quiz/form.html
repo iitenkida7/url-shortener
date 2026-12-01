@@ -4,7 +4,7 @@
 </label>
 <p class="mt-2 text-xs text-muted">{{ __("3–5 questions. Tap the circle next to the right answer.") }}</p>
 {% for i in range(5) %}
-  <fieldset class="mt-4 rounded-2xl border-2 border-dashed border-line p-3.5">
+  <fieldset class="mt-4 border-b border-line pb-5">
     <legend class="px-1 text-xs font-black text-ink-2">Q{{ i + 1 }}{% if i >= 3 %} ({{ __("optional") }}){% endif %}</legend>
     <input class="field" name="f[q{{ i }}]" maxlength="60" {% if i < 3 %}required{% endif %} placeholder="{{ __("e.g. What's my favorite food?") }}">
     <div class="mt-2 grid gap-1.5">

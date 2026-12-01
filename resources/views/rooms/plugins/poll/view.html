@@ -11,8 +11,8 @@
       {% set n = counts[loop.index0] if loop.index0 < (counts | length) else 0 %}
       {% set pct = ((n * 100 / total) | round) if total else 0 %}
       {% if show_results %}
-        <div class="relative overflow-hidden rounded-2xl border-2 {{ 'border-accent' if my_entry == loop.index0 else 'border-line' }} bg-surface px-4 py-3">
-          <div class="absolute inset-y-0 left-0 bg-linear-to-r from-accent-soft to-lavender-soft" style="width: {{ pct }}%"></div>
+        <div class="relative overflow-hidden rounded-2xl bg-line-2 px-4 py-3">
+          <div class="absolute inset-y-0 left-0 bg-accent-soft" style="width: {{ pct }}%"></div>
           <div class="relative flex justify-between gap-3 font-bold"><span class="break-words">{{ choice }}{% if my_entry == loop.index0 %} ✓{% endif %}</span><span class="tabular-nums">{{ pct | int }}%</span></div>
         </div>
       {% else %}

@@ -1,6 +1,6 @@
 {% set papers = {"pink": ["#ffe0ee", "#3a1d48"], "lavender": ["#ece4ff", "#3a1d48"], "mint": ["#d9f7ef", "#1d3a35"], "lemon": ["#fff4cc", "#3d3214"], "night": ["#2a1838", "#fff0fa"]} %}
 {% set colors = papers[data.paper] or papers["pink"] %}
-<section class="relative rounded-[28px] px-7 py-9 shadow-[var(--shadow-card)] sm:px-10"
+<section class="relative rounded-[28px] px-7 py-9 sm:px-10"
          style="background: {{ colors[0] }}; color: {{ colors[1] }}; background-image: repeating-linear-gradient(transparent, transparent 35px, rgb(0 0 0 / .06) 35px, rgb(0 0 0 / .06) 36px);">
   <div class="mb-3 text-3xl">💌</div>
   <p class="text-[19px] leading-[36px] font-bold whitespace-pre-wrap break-words">{{ data.body }}</p>
