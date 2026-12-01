@@ -180,6 +180,25 @@
     });
   </script>
   <script nonce="{{ csp_nonce() }}">
+    // 音（オルゴール）。iPhone は Web Audio をマナーモードで消音するので「再生」の音として扱わせる。
+    // タップの中で呼ぶこと（ブラウザは操作なしの再生を止める）。
+    window.clkAudio = (() => {
+      let ctx;
+      return () => {
+        try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
+        if (!ctx) {
+          ctx = new (window.AudioContext || window.webkitAudioContext)();
+          // 古い iOS 向け：無音の音声を一瞬流すと、マナーモードでも鳴る「再生」モードになる。
+          const silence = new Audio('data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=');
+          silence.setAttribute('playsinline', '');
+          silence.play().catch(() => {});
+        }
+        if (ctx.state !== 'running') ctx.resume();
+        return ctx;
+      };
+    })();
+  </script>
+  <script nonce="{{ csp_nonce() }}">
     // ステッカー：上限まで選んだら残りを選べなくし、貼られる場所のプレビューに並べる。
     const syncStickers = (box) => {
       const boxes = [...box.querySelectorAll('input[type=checkbox]')];

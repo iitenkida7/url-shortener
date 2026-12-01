@@ -19,6 +19,7 @@ fn content_security_policy(nonce: &str) -> String {
          style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; \
          font-src 'self' https://fonts.gstatic.com; \
          img-src 'self' data:; \
+         media-src 'self' data:; \
          frame-src https://challenges.cloudflare.com; \
          connect-src 'self' https://challenges.cloudflare.com; \
          base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'"

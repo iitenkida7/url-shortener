@@ -28,7 +28,7 @@
       {% for p in catalog %}
         <a class="group flex items-center gap-3 rounded-[var(--radius-card)] bg-field px-3.5 py-3 no-underline transition hover:bg-accent-soft sm:px-4 sm:py-3.5" href="/new/{{ p.id }}">
           <span class="sticker size-11 shrink-0 text-[24px] transition group-hover:scale-110" style="transform: rotate({{ [-6, 5, -3, 6, -5, 4][loop.index0 % 6] }}deg)">{{ p.icon }}</span>
-          <span class="min-w-0 text-[14px] leading-snug font-black text-balance [word-break:keep-all] [line-break:strict] sm:text-[15px]">{{ __(p.action) }}</span>
+          <span class="min-w-0 text-[14px] leading-snug font-black text-balance [overflow-wrap:anywhere] [line-break:strict] sm:text-[15px]">{{ __(p.action) }}</span>
         </a>
       {% endfor %}
     </div>
