@@ -155,7 +155,8 @@ async fn grouped(link_id: i64, column: &str, empty_label: &str, limit: i64) -> l
         "SELECT COALESCE({column}, '') AS k, COUNT(*) AS c FROM clicks \
          WHERE link_id = ? AND is_bot = 0 GROUP BY k ORDER BY c DESC LIMIT {limit}"
     );
-    let rows = db::query(AssertSqlSafe(sql)).bind(link_id).select().await?;
+    let conn = db::default_connection()?;
+    let rows = conn.query(AssertSqlSafe(sql)).bind(link_id).select().await?;
     let mut items = Vec::new();
     for row in &rows {
         let key: String = row.try_get("k")?;
@@ -163,11 +164,11 @@ async fn grouped(link_id: i64, column: &str, empty_label: &str, limit: i64) -> l
         let name = if key.is_empty() { empty_label.to_owned() } else { key };
         items.push(Item { name, count, pct: 0.0, share: 0.0 });
     }
-    let total: i64 = db::query("SELECT COUNT(*) FROM clicks WHERE link_id = ? AND is_bot = 0")
+    let total: i64 = conn.query("SELECT COUNT(*) FROM clicks WHERE link_id = ? AND is_bot = 0")
         .bind(link_id)
         .scalar::<i64>()
         .await?
-        .unwrap_or(0)
+        .unwrap_or(0_i64)
         .max(1);
     let max = items.iter().map(|i| i.count).max().unwrap_or(0).max(1);
     for item in &mut items {
@@ -178,6 +179,7 @@ async fn grouped(link_id: i64, column: &str, empty_label: &str, limit: i64) -> l
 }
 
 pub async fn report(settings: &Settings, link_id: i64) -> laravel::Result<Report> {
+    let conn = db::default_connection()?;
     let modifier = format!("{:+} seconds", settings.utc_offset_seconds());
     let zone = settings.zone();
     let today = Timestamp::now().to_zoned_datetime(zone.clone()).date();
@@ -192,7 +194,7 @@ pub async fn report(settings: &Settings, link_id: i64) -> laravel::Result<Report
         .to_zoned_datetime(zone.clone())
         .date();
 
-    let totals = db::query(
+    let totals = conn.query(
         "SELECT \
            COALESCE(SUM(CASE WHEN is_bot = 0 THEN 1 ELSE 0 END), 0) AS total, \
            COUNT(DISTINCT CASE WHEN is_bot = 0 THEN visitor END) AS uniq, \
@@ -205,16 +207,16 @@ pub async fn report(settings: &Settings, link_id: i64) -> laravel::Result<Report
     .await?;
     let (total, unique, bots, last_click) = match &totals {
         Some(row) => (
-            row.try_get::<i64, _>("total")?,
-            row.try_get::<i64, _>("uniq")?,
-            row.try_get::<i64, _>("bots")?,
-            row.try_get::<Option<String>, _>("last_click").unwrap_or(None),
+            row.try_get::<i64>("total")?,
+            row.try_get::<i64>("uniq")?,
+            row.try_get::<i64>("bots")?,
+            row.try_get::<Option<String>>("last_click").unwrap_or(None),
         ),
         None => (0, 0, 0, None),
     };
 
     // 日別（表示タイムゾーン基準）。
-    let rows = db::query(AssertSqlSafe(
+    let rows = conn.query(AssertSqlSafe(
         "SELECT date(created_at, ?) AS d, COUNT(*) AS c FROM clicks \
          WHERE link_id = ? AND is_bot = 0 AND date(created_at, ?) >= ? GROUP BY d"
             .to_owned(),
@@ -258,7 +260,7 @@ pub async fn report(settings: &Settings, link_id: i64) -> laravel::Result<Report
     scale(&mut daily);
 
     // 時間帯別。
-    let rows = db::query(
+    let rows = conn.query(
         "SELECT CAST(strftime('%H', created_at, ?) AS INTEGER) AS h, COUNT(*) AS c FROM clicks \
          WHERE link_id = ? AND is_bot = 0 GROUP BY h",
     )

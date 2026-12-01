@@ -1,0 +1,269 @@
+{% extends "layouts.app" %}
+
+{% block title %}{{ link.short_url | replace("https://", "") | replace("http://", "") }} のアクセス解析 — {{ host }}{% endblock %}
+{% block description %}{{ link.host }} への短縮URLのクリック数・参照元・デバイスなどの公開アクセス解析。{% endblock %}
+{% block meta %}<meta name="robots" content="noindex">{% endblock %}
+
+{% macro breakdown(title, items, icon) %}
+  <section class="panel card">
+    <h2 class="panel-title">{{ title }}</h2>
+    {% if items %}
+      <ul class="bars">
+        {% for item in items %}
+          <li>
+            <div class="bar-meta">
+              <span class="bar-name" title="{{ item.name }}">{{ item.name }}</span>
+              <span class="bar-num"><b>{{ item.count | num }}</b><span>{{ item.share }}%</span></span>
+            </div>
+            <div class="bar-track"><i style="width: {{ [item.pct, 2] | max }}%"></i></div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="empty-small">データはまだありません</p>
+    {% endif %}
+  </section>
+{% endmacro %}
+
+{% block styles %}
+  .stats-head { padding: 28px 0 8px; display: grid; grid-template-columns: 1fr auto; gap: 24px; align-items: end; }
+  .stats-head .pill { margin-bottom: 12px; }
+  .short { display: block; font-family: var(--mono); font-weight: 800; font-size: clamp(26px, 5vw, 42px); letter-spacing: -.02em; line-height: 1.15; text-decoration: none; color: var(--ink); word-break: break-all; }
+  .short .plus { color: var(--warm); }
+  .dest { margin-top: 10px; display: flex; gap: 10px; align-items: center; min-width: 0; font-size: 14px; color: var(--muted); }
+  .dest img { width: 16px; height: 16px; border-radius: 4px; flex: none; }
+  .dest a { color: var(--ink-2); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dest a:hover { text-decoration: underline; }
+  .meta-line { margin-top: 6px; font-size: 13px; color: var(--muted); }
+  .head-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 24px; }
+  .kpi { padding: 18px 20px; }
+  .kpi .k { font-size: 12.5px; color: var(--muted); font-weight: 600; display: flex; align-items: center; gap: 6px; }
+  .kpi .k i { width: 8px; height: 8px; border-radius: 3px; background: var(--accent); display: inline-block; }
+  .kpi .v { font-size: clamp(26px, 4vw, 36px); font-weight: 850; letter-spacing: -.03em; line-height: 1.2; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .kpi .s { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  .panel { padding: 20px 22px 22px; min-width: 0; }
+  .panel-title { margin: 0 0 14px; font-size: 14px; font-weight: 750; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .panel-title small { font-weight: 500; color: var(--muted); font-size: 12px; }
+
+  .chart-wrap { margin-top: 14px; }
+  .chart { position: relative; height: 240px; display: grid; grid-template-columns: 34px 1fr; }
+  .chart .y { position: relative; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .chart .y span { position: absolute; right: 8px; transform: translateY(-50%); }
+  .plot { position: relative; border-bottom: 1px solid var(--line); }
+  .plot .grid { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--line); }
+  .cols { position: absolute; inset: 0; display: flex; align-items: flex-end; gap: 3px; padding: 0 2px; }
+  .col { position: relative; flex: 1; height: 100%; display: flex; align-items: flex-end; }
+  .col i { display: block; width: 100%; min-height: 2px; border-radius: 5px 5px 1px 1px; background: var(--accent-2); transition: background .15s ease; }
+  .col.zero i { background: var(--line); }
+  .col.today i { background: var(--accent); }
+  .col:hover i { background: var(--warm); }
+  .col::after {
+    content: attr(data-tip); position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%);
+    white-space: nowrap; font-size: 12px; padding: 5px 9px; border-radius: 8px; background: var(--ink); color: var(--bg);
+    opacity: 0; pointer-events: none; transition: opacity .12s ease; z-index: 2;
+  }
+  .col:hover::after { opacity: 1; }
+  .col .bar-hit { position: absolute; inset: 0; }
+  .x { display: grid; grid-template-columns: 34px 1fr; font-size: 11px; color: var(--muted); margin-top: 6px; }
+  .x .labels { display: flex; gap: 3px; padding: 0 2px; }
+  .x .labels span { flex: 1; text-align: center; white-space: nowrap; overflow: visible; }
+
+  .hours { height: 130px; display: flex; align-items: flex-end; gap: 3px; border-bottom: 1px solid var(--line); }
+  .hours .col i { border-radius: 4px 4px 1px 1px; }
+  .hours-x { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 6px; }
+
+  .grid-2 { display: grid; grid-template-columns: 1.15fr 1fr; gap: 14px; margin-top: 14px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 14px; }
+
+  .bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+  .bar-meta { display: flex; justify-content: space-between; gap: 12px; font-size: 13.5px; margin-bottom: 5px; }
+  .bar-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); }
+  .bar-num { display: inline-flex; gap: 8px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .bar-num span { color: var(--muted); min-width: 3.2em; text-align: right; }
+  .bar-track { height: 8px; border-radius: 99px; background: var(--line-2); overflow: hidden; }
+  .bar-track i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 70%, var(--warm))); }
+
+  .devices { display: flex; height: 14px; border-radius: 99px; overflow: hidden; background: var(--line-2); margin: 4px 0 16px; }
+  .devices i { display: block; height: 100%; }
+  .legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .legend li { display: grid; grid-template-columns: 12px 1fr auto auto; gap: 10px; align-items: center; font-size: 13.5px; }
+  .legend .sw { width: 12px; height: 12px; border-radius: 4px; }
+  .legend b { font-variant-numeric: tabular-nums; }
+  .legend span.pct { color: var(--muted); font-variant-numeric: tabular-nums; min-width: 3.2em; text-align: right; }
+  .c0 { background: var(--accent); } .c1 { background: var(--warm); } .c2 { background: var(--good); } .c3 { background: var(--muted); }
+
+  .empty { margin-top: 14px; padding: 40px 24px; text-align: center; }
+  .empty h2 { margin: 12px 0 6px; font-size: 20px; letter-spacing: -.01em; }
+  .empty p { margin: 0 auto 18px; color: var(--ink-2); max-width: 30em; }
+  .empty-icon { width: 56px; height: 56px; margin: 0 auto; border-radius: 16px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
+  .empty-icon svg { width: 28px; height: 28px; }
+  .empty-small { margin: 0; color: var(--muted); font-size: 13px; }
+  .note { font-size: 12.5px; color: var(--muted); margin-top: 18px; }
+
+  .share { display: grid; grid-template-columns: auto 1fr; gap: 20px; align-items: center; }
+  .share img { width: 112px; height: 112px; border-radius: 10px; border: 1px solid var(--line); background: #fff; padding: 5px; }
+  .share p { margin: 0 0 12px; font-size: 13.5px; color: var(--ink-2); }
+
+  @media (max-width: 900px) {
+    .kpis { grid-template-columns: repeat(2, 1fr); }
+    .grid-2, .grid-3 { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 640px) {
+    .stats-head { grid-template-columns: 1fr; }
+    .head-actions { justify-content: flex-start; }
+    .chart { height: 200px; grid-template-columns: 28px 1fr; }
+    .x { grid-template-columns: 28px 1fr; }
+    .cols, .x .labels { gap: 2px; }
+    .x .labels span.minor { visibility: hidden; }
+    .kpi { padding: 14px 16px; }
+  }
+{% endblock %}
+
+{% block content %}
+<div class="wrap">
+  <div class="stats-head">
+    <div style="min-width:0">
+      <span class="pill">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7"/></svg>
+        公開アクセス解析
+      </span>
+      <a class="short" href="{{ link.short_url }}" target="_blank" rel="noopener">{{ link.short_url | replace("https://", "") | replace("http://", "") }}<span class="plus">+</span></a>
+      <div class="dest">
+        <img src="https://www.google.com/s2/favicons?domain={{ link.host | urlencode }}&sz=32" alt="" loading="lazy" referrerpolicy="no-referrer">
+        <span>→</span>
+        <a href="{{ link.url }}" target="_blank" rel="noopener nofollow" title="{{ link.url }}">{{ link.url }}</a>
+      </div>
+      <div class="meta-line">{{ link.created_at | date("%Y年%-m月%-d日 %H:%M", tz=tz) }} に作成</div>
+    </div>
+    <div class="head-actions">
+      <button class="btn btn-sm btn-primary" type="button" data-copy="{{ link.short_url }}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg>
+        <span data-label>短縮URLをコピー</span>
+      </button>
+      <button class="btn btn-sm" type="button" data-copy="{{ link.stats_url }}"><span data-label>このページを共有</span></button>
+    </div>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi card">
+      <div class="k"><i></i>総クリック</div>
+      <div class="v">{{ report.total | num }}</div>
+      <div class="s">{% if report.last_click %}最終クリック {{ report.last_click | ago }}{% else %}まだありません{% endif %}</div>
+    </div>
+    <div class="kpi card">
+      <div class="k"><i style="background: var(--warm)"></i>ユニーク訪問者</div>
+      <div class="v">{{ report.unique | num }}</div>
+      <div class="s">同じ人の重複を除いた数</div>
+    </div>
+    <div class="kpi card">
+      <div class="k"><i style="background: var(--good)"></i>直近 7 日</div>
+      <div class="v">{{ report.last_7_days | num }}</div>
+      <div class="s">今日 {{ report.today }} クリック</div>
+    </div>
+    <div class="kpi card">
+      <div class="k"><i style="background: var(--muted)"></i>ピーク日</div>
+      <div class="v">{{ report.peak_count | num }}</div>
+      <div class="s">{{ report.peak_day or "—" }}</div>
+    </div>
+  </div>
+
+  {% if report.total == 0 %}
+    <section class="empty card">
+      <div class="empty-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></div>
+      <h2>まだクリックがありません</h2>
+      <p>短縮URLをシェアすると、ここに日別の推移や参照元、デバイスの内訳が表示されます。</p>
+      <button class="btn btn-primary" type="button" data-copy="{{ link.short_url }}"><span data-label>短縮URLをコピー</span></button>
+    </section>
+  {% else %}
+    {% set top = (report.daily | map(attribute="count") | max) or 1 %}
+    <section class="panel card" style="margin-top: 14px">
+      <h2 class="panel-title">日別クリック <small>直近 {{ days }} 日・{{ tz }}</small></h2>
+      <div class="chart-wrap">
+        <div class="chart">
+          <div class="y">
+            <span style="top: 0%">{{ top }}</span>
+            <span style="top: 50%">{{ ((top + 1) // 2) if top > 1 else "" }}</span>
+            <span style="top: 100%">0</span>
+          </div>
+          <div class="plot">
+            <div class="grid" style="top: 0%"></div>
+            <div class="grid" style="top: 50%"></div>
+            <div class="cols">
+              {% for bar in report.daily %}
+                <div class="col{% if bar.count == 0 %} zero{% endif %}{% if loop.last %} today{% endif %}" data-tip="{{ bar.hint }}　{{ bar.count }} クリック">
+                  <i style="height: {{ bar.pct }}%"></i>
+                </div>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+        <div class="x">
+          <span></span>
+          <div class="labels">
+            {% for bar in report.daily %}
+              {% if loop.index0 % 5 == 0 or loop.last %}<span class="{{ '' if loop.first or loop.last else 'minor' }}">{{ "今日" if loop.last else bar.label }}</span>{% else %}<span></span>{% endif %}
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="grid-2">
+      <section class="panel card">
+        <h2 class="panel-title">時間帯 <small>{{ tz }}</small></h2>
+        <div class="hours">
+          {% for bar in report.hours %}
+            <div class="col{% if bar.count == 0 %} zero{% endif %}" data-tip="{{ bar.hint }}　{{ bar.count }}">
+              <i style="height: {{ bar.pct }}%"></i>
+            </div>
+          {% endfor %}
+        </div>
+        <div class="hours-x"><span>0時</span><span>6時</span><span>12時</span><span>18時</span><span>23時</span></div>
+      </section>
+
+      <section class="panel card">
+        <h2 class="panel-title">デバイス</h2>
+        <div class="devices">
+          {% for item in report.devices %}<i class="c{{ loop.index0 }}" style="width: {{ item.share }}%" title="{{ item.name }} {{ item.share }}%"></i>{% endfor %}
+        </div>
+        <ul class="legend">
+          {% for item in report.devices %}
+            <li><span class="sw c{{ loop.index0 }}"></span><span>{{ item.name }}</span><b>{{ item.count | num }}</b><span class="pct">{{ item.share }}%</span></li>
+          {% endfor %}
+        </ul>
+      </section>
+    </div>
+
+    <div class="grid-2">
+      {{ breakdown("参照元", report.referrers, "") }}
+      {{ breakdown("ブラウザ / アプリ", report.browsers, "") }}
+    </div>
+    <div class="grid-3">
+      {{ breakdown("OS", report.os, "") }}
+      {{ breakdown("言語", report.languages, "") }}
+      {% if report.countries and not (report.countries | length == 1 and report.countries[0].name == "不明") %}
+        {{ breakdown("国・地域", report.countries, "") }}
+      {% else %}
+        <section class="panel card">
+          <h2 class="panel-title">QRコード</h2>
+          <div class="share">
+            <img src="/{{ link.code }}/qr.svg" alt="{{ link.short_url }} のQRコード" width="112" height="112" loading="lazy">
+            <div>
+              <p>印刷物やスライドに。読み取られたアクセスもここに集計されます。</p>
+              <a class="btn btn-sm" href="/{{ link.code }}/qr.svg" download="{{ link.code }}-qr.svg">SVGで保存</a>
+            </div>
+          </div>
+        </section>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  <p class="note">
+    人のクリックのみを集計しています（bot・プレビュー取得{% if report.bots %} {{ report.bots }} 件{% endif %}、短時間の連打は除外）。IP アドレスは保存していません。
+    このページは短縮URLを知っている人なら誰でも閲覧できます。
+  </p>
+</div>
+{% endblock %}
