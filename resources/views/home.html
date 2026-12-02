@@ -1,103 +1,103 @@
 {% extends "layouts.app" %}
 
-{% block meta %}
-  <link rel="canonical" href="{{ app_url }}/">
-  {% if turnstile_site_key %}<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>{% endif %}
-{% endblock %}
+{{define "meta"}}
+  <link rel="canonical" href="{{.AppUrl}}/">
+  {% if turnstile_site_key %}<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>{{end}}
+{{end}}
 
-{% macro icon_chart(cls="size-4") %}<svg class="{{ cls }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>{% endmacro %}
+{% macro icon_chart(cls="size-4") %}<svg class="{{.Cls}}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>{% endmacro %}
 {% macro icon_copy() %}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg>{% endmacro %}
 
-{% block content %}
-{# ───────── ヒーロー：clk.jp/[好きな言葉] ───────── #}
+{{define "content"}}
+{{/* ───────── ヒーロー：clk.jp/[好きな言葉] ───────── */}}
 <section class="relative overflow-hidden pt-4 pb-8 text-center sm:pt-12 sm:pb-12" id="rooms">
   {% for s, pos in [["🎀", "top:6%; left:6%"], ["💌", "top:14%; right:7%"], ["🫧", "top:52%; left:3%"], ["🍓", "top:60%; right:4%"], ["⭐", "top:2%; left:46%"]] %}
-    <span class="sticker absolute hidden size-14 text-3xl sm:grid" style="{{ pos }}; --r: {{ [-10, 8, -4, 12, -6][loop.index0] }}deg; animation: floaty {{ 3 + loop.index0 % 3 }}s ease-in-out infinite" aria-hidden="true">{{ s }}</span>
-  {% endfor %}
+    <span class="sticker absolute hidden size-14 text-3xl sm:grid" style="{{.Pos}}; --r: {{ [-10, 8, -4, 12, -6][loop.index0] }}deg; animation: floaty {{ 3 + loop.index0 % 3 }}s ease-in-out infinite" aria-hidden="true">{{.S}}</span>
+  {{end}}
   <div class="wrap relative">
-    <span class="pill">✦ {{ __("First come, first served") }}</span>
+    <span class="pill">✦ {{__ "First come, first served"}}</span>
     <h1 class="mx-auto mt-4 max-w-[13em] text-[clamp(32px,8.6vw,68px)] leading-[1.12] font-black tracking-[-.03em] text-balance [word-break:keep-all]">
-      {{ __("Make something,") }}<br><span class="bg-linear-to-r from-accent via-[#ff7ab8] to-lavender bg-clip-text text-transparent">{{ __("send it as a URL.") }}</span>
+      {{__ "Make something,"}}<br><span class="bg-linear-to-r from-accent via-[#ff7ab8] to-lavender bg-clip-text text-transparent">{{__ "send it as a URL."}}</span>
     </h1>
     <p class="mx-auto mt-4 max-w-[30em] text-[clamp(15px,2.4vw,18px)] text-pretty text-ink-2 [word-break:auto-phrase]">
-      {{ __("Letters, quizzes, love matches, birthday wishes… make one, then give it a URL with any word you like. Only people who know the URL can see it.") }}
+      {{__ "Letters, quizzes, love matches, birthday wishes… make one, then give it a URL with any word you like. Only people who know the URL can see it."}}
     </p>
 
-    <h2 class="mt-7 mb-3 text-[20px] font-black">{{ __("What do you want to do?") }} 👇</h2>
+    <h2 class="mt-7 mb-3 text-[20px] font-black">{{__ "What do you want to do?"}} 👇</h2>
     <div class="mx-auto grid max-w-[760px] grid-cols-2 gap-2.5 text-left sm:grid-cols-3">
       {% for p in catalog %}
-        <a class="group flex items-center gap-3 rounded-[var(--radius-card)] bg-field px-3.5 py-3 no-underline transition hover:bg-accent-soft sm:px-4 sm:py-3.5" href="/new/{{ p.id }}">
-          <span class="sticker size-11 shrink-0 text-[24px] transition group-hover:scale-110" style="transform: rotate({{ [-6, 5, -3, 6, -5, 4][loop.index0 % 6] }}deg)">{{ p.icon }}</span>
-          <span class="min-w-0 text-[14px] leading-snug font-black text-balance [overflow-wrap:anywhere] [line-break:strict] sm:text-[15px]">{{ __(p.action) }}</span>
+        <a class="group flex items-center gap-3 rounded-[var(--radius-card)] bg-field px-3.5 py-3 no-underline transition hover:bg-accent-soft sm:px-4 sm:py-3.5" href="/new/{{.P.Id}}">
+          <span class="sticker size-11 shrink-0 text-[24px] transition group-hover:scale-110" style="transform: rotate({{ [-6, 5, -3, 6, -5, 4][loop.index0 % 6] }}deg)">{{.P.Icon}}</span>
+          <span class="min-w-0 text-[14px] leading-snug font-black text-balance [overflow-wrap:anywhere] [line-break:strict] sm:text-[15px]">{{__ .P.Action}}</span>
         </a>
-      {% endfor %}
+      {{end}}
     </div>
   </div>
 </section>
 
-{# ───────── 言葉からさがす（二番手の入口） ───────── #}
+{{/* ───────── 言葉からさがす（二番手の入口） ───────── */}}
 <section class="pt-6 text-center sm:pt-10">
   <div class="wrap">
     <div class="card mx-auto max-w-[720px] px-5 py-7 sm:px-8">
-      <h2 class="text-[20px] font-black">{{ __("Got a word in mind?") }}</h2>
-      <p class="mt-1 mb-4 text-sm text-muted">{{ __("Open clk.jp/your-word. If nobody has opened it yet, it's yours.") }}</p>
+      <h2 class="text-[20px] font-black">{{__ "Got a word in mind?"}}</h2>
+      <p class="mt-1 mb-4 text-sm text-muted">{{__ "Open clk.jp/your-word. If nobody has opened it yet, it's yours."}}</p>
     <form class="mx-auto max-w-[620px]" method="get" action="/go" autocomplete="off">
-      <label class="sr-only" for="code">{{ __("Room name") }}</label>
+      <label class="sr-only" for="code">{{__ "Room name"}}</label>
       <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-2 sm:rounded-full sm:border-2 sm:border-transparent sm:bg-field sm:p-2 sm:focus-within:border-accent sm:focus-within:ring-4 sm:focus-within:ring-accent/20">
         <div class="flex h-16 min-w-0 flex-1 items-center rounded-full border-2 border-transparent bg-field pl-5 focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/20 sm:h-12 sm:border-0 sm:bg-transparent sm:shadow-none sm:focus-within:ring-0">
           <span class="shrink-0 text-[18px] font-black text-[#b9a3c2]">clk.jp/</span>
-          <input id="code" name="code" required maxlength="32" hx-vals='{"ctx": "peek"}' hx-get="/check" hx-trigger="input changed delay:250ms, load" hx-target="#code-status" hx-swap="outerHTML" hx-sync="this:replace" placeholder="{{ __("any word") }}" spellcheck="false" autocapitalize="off" autocorrect="off" enterkeyhint="go"
+          <input id="code" name="code" required maxlength="32" hx-vals='{"ctx": "peek"}' hx-get="/check" hx-trigger="input changed delay:250ms, load" hx-target="#code-status" hx-swap="outerHTML" hx-sync="this:replace" placeholder="{{__ "any word"}}" spellcheck="false" autocapitalize="off" autocorrect="off" enterkeyhint="go"
                  class="h-full min-w-0 flex-1 bg-transparent pr-4 text-[19px] font-black text-[#3a1d48] outline-none placeholder:font-bold placeholder:text-[#d4c2da]">
         </div>
-        <button class="btn btn-primary h-14 w-full px-7 text-[17px] sm:h-12 sm:w-auto" type="submit">{{ __("Open the room") }} 👀</button>
+        <button class="btn btn-primary h-14 w-full px-7 text-[17px] sm:h-12 sm:w-auto" type="submit">{{__ "Open the room"}} 👀</button>
       </div>
       {% set status = "blank" %}{% set peek = true %}{% include "rooms.partials.code_status" %}
     </form>
     <div class="mx-auto mt-2 flex max-w-[620px] flex-wrap justify-center gap-2 text-[13px]">
-      <span class="text-muted">{{ __("Ideas:") }}</span>
+      <span class="text-muted">{{__ "Ideas:"}}</span>
       {% set ideas = ["ゆいの誕プレ", "3年B組の寄せ書き", "秘密の手紙", "どっちのリップ", "推しの生誕祭"] if locale == "ja" else ["yui-birthday", "class-of-2026", "secret-letter", "which-lip", "my-crush-quiz"] %}
       {% for idea in ideas %}
-        <button class="rounded-full bg-surface px-3 py-0.5 font-bold text-ink-2 hover:text-accent" type="button" data-fill="{{ idea }}">/{{ idea }}</button>
-      {% endfor %}
+        <button class="rounded-full bg-surface px-3 py-0.5 font-bold text-ink-2 hover:text-accent" type="button" data-fill="{{.Idea}}">/{{.Idea}}</button>
+      {{end}}
     </div>
     </div>
   </div>
 </section>
 
-{# ───────── 置けるもの ───────── #}
+{{/* ───────── 置けるもの ───────── */}}
 <section class="pt-6 sm:pt-10">
   <div class="wrap">
     <div class="mx-auto mb-7 max-w-[36em] text-center">
-      <div class="eyebrow">{{ __("What you can put inside") }}</div>
-      <h2 class="mt-2 text-[clamp(24px,4vw,36px)] leading-tight font-black tracking-tight text-balance [word-break:keep-all]">{{ __("One room, one thing. Choose wisely.") }}</h2>
+      <div class="eyebrow">{{__ "What you can put inside"}}</div>
+      <h2 class="mt-2 text-[clamp(24px,4vw,36px)] leading-tight font-black tracking-tight text-balance [word-break:keep-all]">{{__ "One room, one thing. Choose wisely."}}</h2>
     </div>
     <div class="grid grid-cols-2 gap-3 md:grid-cols-3">
       {% for p in catalog %}
-        <a class="block rounded-[var(--radius-card)] bg-field p-4 no-underline transition hover:bg-accent-soft sm:p-5" href="/new/{{ p.id }}">
-          <span class="sticker size-12 text-[26px]" style="transform: rotate({{ [-6, 5, -3, 6, -5, 4, -4, 3][loop.index0 % 8] }}deg)">{{ p.icon }}</span>
-          <h3 class="mt-3 text-[16px] font-black">{{ __(p.name) }}</h3>
-          <p class="mt-1 text-[13px] leading-snug text-pretty text-muted">{{ __(p.tagline) }}</p>
+        <a class="block rounded-[var(--radius-card)] bg-field p-4 no-underline transition hover:bg-accent-soft sm:p-5" href="/new/{{.P.Id}}">
+          <span class="sticker size-12 text-[26px]" style="transform: rotate({{ [-6, 5, -3, 6, -5, 4, -4, 3][loop.index0 % 8] }}deg)">{{.P.Icon}}</span>
+          <h3 class="mt-3 text-[16px] font-black">{{__ .P.Name}}</h3>
+          <p class="mt-1 text-[13px] leading-snug text-pretty text-muted">{{__ .P.Tagline}}</p>
         </a>
-      {% endfor %}
+      {{end}}
     </div>
     <div class="mt-4 grid gap-2 rounded-[var(--radius-card)] bg-lavender-soft/70 p-4 sm:grid-cols-3 sm:p-5">
-      <p class="sm:col-span-3 text-sm font-black text-ink-2">🎁 {{ __("Add a twist to how it opens") }}</p>
+      <p class="sm:col-span-3 text-sm font-black text-ink-2">🎁 {{__ "Add a twist to how it opens"}}</p>
       {% for icon, name, desc in [["⏳", "Time capsule", "Can't be opened until the date you pick."], ["🎟", "First N people", "Only the first few people can see it — you pick how many."], ["🔐", "Password", "Only people who answer your riddle get in."]] %}
         <div class="flex items-start gap-3 rounded-2xl bg-surface px-4 py-3">
-          <span class="text-2xl">{{ icon }}</span>
-          <span><span class="block text-sm font-black">{{ __(name) }}</span><span class="block text-xs text-muted">{{ __(desc) }}</span></span>
+          <span class="text-2xl">{{.Icon}}</span>
+          <span><span class="block text-sm font-black">{{__ .Name}}</span><span class="block text-xs text-muted">{{__ .Desc}}</span></span>
         </div>
-      {% endfor %}
+      {{end}}
     </div>
   </div>
 </section>
 
-{# ───────── 使い方 ───────── #}
+{{/* ───────── 使い方 ───────── */}}
 <section class="pt-14 sm:pt-20">
   <div class="wrap">
     <div class="mx-auto mb-7 max-w-[36em] text-center">
-      <div class="eyebrow">{{ __("How it works") }}</div>
-      <h2 class="mt-2 text-[clamp(24px,4vw,36px)] leading-tight font-black tracking-tight">{{ __("Three steps.") }}</h2>
+      <div class="eyebrow">{{__ "How it works"}}</div>
+      <h2 class="mt-2 text-[clamp(24px,4vw,36px)] leading-tight font-black tracking-tight">{{__ "Three steps."}}</h2>
     </div>
     <ol class="grid gap-3 md:grid-cols-3 md:gap-4">
       {% for step in [
@@ -108,51 +108,51 @@
         <li class="card flex items-start gap-4 p-5 md:block md:p-6">
           <span class="sticker size-12 shrink-0 text-2xl md:mb-3">{{ step[0] }}</span>
           <div class="min-w-0">
-            <h3 class="mb-1 text-[17px] font-black"><span class="mr-1 text-accent">{{ loop.index }}.</span>{{ __(step[1]) }}</h3>
-            <p class="text-sm text-pretty text-ink-2">{{ __(step[2]) }}</p>
+            <h3 class="mb-1 text-[17px] font-black"><span class="mr-1 text-accent">{{.Loop.Index}}.</span>{{__ (TODO step[1])}}</h3>
+            <p class="text-sm text-pretty text-ink-2">{{__ (TODO step[2])}}</p>
           </div>
         </li>
-      {% endfor %}
+      {{end}}
     </ol>
   </div>
 </section>
 
-{# ───────── ふつうの短縮 URL ───────── #}
+{{/* ───────── ふつうの短縮 URL ───────── */}}
 <section class="pt-14 sm:pt-20" id="shorten">
   <div class="wrap">
     <div class="card relative overflow-hidden px-5 py-8 text-center sm:px-10 sm:py-10">
-      <div class="eyebrow">{{ __("Classic mode") }}</div>
-      <h2 class="mt-2 text-[clamp(24px,4vw,34px)] leading-tight font-black tracking-tight">{{ __("Shorten long links.") }} <span class="text-accent">{{ __("See every click.") }}</span></h2>
+      <div class="eyebrow">{{__ "Classic mode"}}</div>
+      <h2 class="mt-2 text-[clamp(24px,4vw,34px)] leading-tight font-black tracking-tight">{{__ "Shorten long links."}} <span class="text-accent">{{__ "See every click."}}</span></h2>
       <p class="mx-auto mt-2 max-w-[32em] text-sm text-pretty text-ink-2">{{ __("Paste a link and hit the button. Add :plus to the end of your short link to see clicks and referrers — any time, for anyone.", plus='<code class="rounded-md bg-accent-soft px-1.5 py-px font-mono font-bold text-accent">+</code>') | safe }}</p>
-    {# htmx：送信すると #generator だけを差し替える。JS が無効でも通常の POST で動く。 #}
+    {{/* htmx：送信すると #generator だけを差し替える。JS が無効でも通常の POST で動く。 */}}
     <div id="generator" class="mx-auto mt-6 max-w-[680px] text-left">
       <form class="sm:flex sm:items-center sm:gap-2 sm:rounded-full sm:border-2 sm:border-transparent sm:bg-field sm:p-2
                    sm:focus-within:border-accent sm:focus-within:ring-4 sm:focus-within:ring-accent/20"
             method="post" action="/shorten" autocomplete="off"
             hx-post="/shorten" hx-target="#generator" hx-select="#generator" hx-swap="outerHTML" hx-disabled-elt="find button">
-        {{ csrf_field() }}
+        {{csrfField}}
         <div class="absolute -left-[10000px] size-px overflow-hidden" aria-hidden="true">
-          <label>{{ __("Website") }} <input type="text" name="website" tabindex="-1" autocomplete="off"></label>
+          <label>{{__ "Website"}} <input type="text" name="website" tabindex="-1" autocomplete="off"></label>
         </div>
         <div class="flex flex-col gap-3 sm:flex-1 sm:flex-row sm:items-center sm:gap-2">
-          <label class="sr-only" for="url">{{ __("URL to shorten") }}</label>
+          <label class="sr-only" for="url">{{__ "URL to shorten"}}</label>
           <div class="relative min-w-0 flex-1">
             <svg class="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-[#b9a3c2]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M9.5 14.5a3.5 3.5 0 0 1 0-5l2.5-2.5a3.5 3.5 0 0 1 5 5l-1.2 1.2M14.5 9.5a3.5 3.5 0 0 1 0 5L12 17a3.5 3.5 0 0 1-5-5l1.2-1.2"/></svg>
-          <input id="url" type="text" name="url" inputmode="url" value="{{ old('url') }}" placeholder="{{ __("Paste a long URL") }}"
+          <input id="url" type="text" name="url" inputmode="url" value="{{ old('url') }}" placeholder="{{__ "Paste a long URL"}}"
                  required maxlength="2048" spellcheck="false" autocapitalize="off" autocorrect="off" enterkeyhint="go" 
-                 {# 入力欄は薄いグレーの面（入力する場所だと一目で分かるように）。iOS がズームしないよう 16px 以上。 #}
+                 {{/* 入力欄は薄いグレーの面（入力する場所だと一目で分かるように）。iOS がズームしないよう 16px 以上。 */}}
                  class="block h-14 w-full rounded-full border-2 border-transparent bg-field pr-4 pl-12 text-[17px] text-[#3a1d48] outline-none
                         placeholder:text-[#b9a3c2] focus:border-accent focus:ring-4 focus:ring-accent/20
                         sm:h-12 sm:border-0 sm:bg-transparent sm:shadow-none sm:focus:ring-0">
           </div>
           <button class="btn btn-primary h-14 w-full px-7 text-[17px] sm:h-12 sm:w-auto" type="submit">
             <svg class="htmx-indicator animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9" stroke-linecap="round"/></svg>
-            {{ __("Shorten") }}
+            {{__ "Shorten"}}
           </button>
         </div>
         {% if turnstile_site_key %}
-          <div class="px-2 pt-2.5 pb-0.5"><div class="cf-turnstile" data-sitekey="{{ turnstile_site_key }}" data-language="{{ locale }}" data-size="flexible"></div></div>
-        {% endif %}
+          <div class="px-2 pt-2.5 pb-0.5"><div class="cf-turnstile" data-sitekey="{{.TurnstileSiteKey}}" data-language="{{.Locale}}" data-size="flexible"></div></div>
+        {{end}}
       </form>
 
       {% if error("url") %}
@@ -160,22 +160,22 @@
           <svg class="mt-0.5 size-[18px] flex-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.01"/></svg>
           {{ error("url") }}
         </p>
-      {% endif %}
+      {{end}}
 
       {% if created %}
         <div id="result" class="card mt-4 grid scroll-mt-6 items-center gap-5 p-5 motion-safe:animate-[pop_.35s_ease] sm:mt-5 sm:grid-cols-[1fr_auto] sm:p-[22px]">
           <div class="min-w-0">
             <div class="flex items-center gap-1.5 text-xs font-bold tracking-[.08em] text-good">
               <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
-              {{ __("Your short link is ready") }}
+              {{__ "Your short link is ready"}}
             </div>
             <a class="mono mt-1 mb-0.5 block font-mono text-[clamp(22px,4.4vw,30px)] font-bold tracking-tight break-all text-accent no-underline"
-               href="{{ created.short_url }}" target="_blank" rel="noopener">{{ created.short_url | replace("https://", "") | replace("http://", "") }}</a>
-            <div class="truncate text-[13px] text-muted" title="{{ created.url }}">→ {{ created.url }}</div>
+               href="{{.Created.ShortUrl}}" target="_blank" rel="noopener">{{ created.short_url | replace("https://", "") | replace("http://", "") }}</a>
+            <div class="truncate text-[13px] text-muted" title="{{.Created.Url}}">→ {{.Created.Url}}</div>
             <div class="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-              <button class="btn btn-primary col-span-2 h-12 text-[15px] sm:h-9 sm:rounded-[10px] sm:px-3 sm:text-[13px]" type="button" data-copy="{{ created.short_url }}">{{ icon_copy() }}<span data-label>{{ __("Copy") }}</span></button>
-              <a class="btn btn-sm h-11 sm:h-9" href="{{ created.stats_url }}">{{ icon_chart() }}{{ __("View analytics") }}</a>
-              <a class="btn btn-sm h-11 sm:h-9" href="/{{ created.code }}/qr.svg" download="{{ created.code }}-qr.svg">{{ __("QR code") }}</a>
+              <button class="btn btn-primary col-span-2 h-12 text-[15px] sm:h-9 sm:rounded-[10px] sm:px-3 sm:text-[13px]" type="button" data-copy="{{.Created.ShortUrl}}">{{ icon_copy() }}<span data-label>{{__ "Copy"}}</span></button>
+              <a class="btn btn-sm h-11 sm:h-9" href="{{.Created.StatsUrl}}">{{ icon_chart() }}{{__ "View analytics"}}</a>
+              <a class="btn btn-sm h-11 sm:h-9" href="/{{.Created.Code}}/qr.svg" download="{{.Created.Code}}-qr.svg">{{__ "QR code"}}</a>
             </div>
             <div class="mt-4 border-t border-line pt-4 [&_[data-share-box]]:justify-start">
               {% set share_url = created.short_url %}
@@ -183,37 +183,37 @@
               {% include "partials.share" %}
             </div>
           </div>
-          <img class="hidden size-[132px] rounded-xl border border-line bg-white p-1.5 sm:block" src="/{{ created.code }}/qr.svg" alt="{{ __("QR code for :url", url=created.short_url) }}" width="132" height="132">
+          <img class="hidden size-[132px] rounded-xl border border-line bg-white p-1.5 sm:block" src="/{{.Created.Code}}/qr.svg" alt="{{__ "QR code for :url" "url" .Created.ShortUrl}}" width="132" height="132">
         </div>
-      {% endif %}
+      {{end}}
 
       {% if recent %}
         <div class="mt-6 sm:mt-7">
-          <h2 class="mb-2 ml-1 text-[13px] font-bold text-muted">{{ __("Links you made in this browser") }}</h2>
+          <h2 class="mb-2 ml-1 text-[13px] font-bold text-muted">{{__ "Links you made in this browser"}}</h2>
           <ul class="card divide-y divide-line-2">
             {% for link in recent %}
               <li class="grid grid-cols-[auto_1fr_auto] items-center gap-3.5 px-4 py-3 sm:grid-cols-[auto_1fr_auto_auto]">
-                <a class="mono font-mono font-bold text-accent no-underline" href="{{ link.stats_url }}">/{{ link.code }}</a>
-                <span class="truncate text-[13px] text-muted" title="{{ link.url }}">{{ link.url }}</span>
-                <a class="inline-flex items-center gap-1.5 text-[13px] text-ink-2 tabular-nums no-underline" href="{{ link.stats_url }}" title="{{ __("Analytics") }}">
+                <a class="mono font-mono font-bold text-accent no-underline" href="{{.Link.StatsUrl}}">/{{.Link.Code}}</a>
+                <span class="truncate text-[13px] text-muted" title="{{.Link.Url}}">{{.Link.Url}}</span>
+                <a class="inline-flex items-center gap-1.5 text-[13px] text-ink-2 tabular-nums no-underline" href="{{.Link.StatsUrl}}" title="{{__ "Analytics"}}">
                   {{ icon_chart("size-3.5 text-accent") }}{{ link.clicks | num }}
                 </a>
-                <button class="btn btn-sm hidden sm:inline-flex" type="button" data-copy="{{ link.short_url }}"><span data-label>{{ __("Copy") }}</span></button>
+                <button class="btn btn-sm hidden sm:inline-flex" type="button" data-copy="{{.Link.ShortUrl}}"><span data-label>{{__ "Copy"}}</span></button>
               </li>
-            {% endfor %}
+            {{end}}
           </ul>
         </div>
-      {% endif %}
+      {{end}}
     </div>
     </div>
   </div>
 </section>
 
-{# ───────── FAQ ───────── #}
+{{/* ───────── FAQ ───────── */}}
 <section class="pt-14 sm:pt-20" id="faq">
   <div class="wrap">
     <div class="mx-auto mb-7 max-w-[36em] text-center">
-      <h2 class="text-[clamp(24px,4vw,36px)] leading-tight font-black tracking-tight">{{ __("Frequently asked questions") }}</h2>
+      <h2 class="text-[clamp(24px,4vw,36px)] leading-tight font-black tracking-tight">{{__ "Frequently asked questions"}}</h2>
     </div>
     <div class="mx-auto max-w-[760px]">
       {% for qa in [
@@ -224,36 +224,36 @@
         ["What if someone posts something mean?", "Tap “Report this room”. When several people report a room it's hidden automatically, and we take down rooms that break the rules."],
         ["Which clicks are counted?", "Only clicks by people. Bots such as search engines and social previews, and rapid repeat clicks by the same person, are excluded. IP addresses are never stored — they’re turned into an irreversible hash used only to count unique visitors."],
       ] %}
-        <details class="group border-b border-line py-2" {% if loop.first %}open{% endif %}>
+        <details class="group border-b border-line py-2" {% if loop.first %}open{{end}}>
           <summary class="flex cursor-pointer list-none justify-between gap-4 px-1 py-4 font-black [&::-webkit-details-marker]:hidden">
-            {{ __(qa[0]) }}
+            {{__ (TODO qa[0])}}
             <span class="text-xl leading-none text-accent transition-transform group-open:rotate-45" aria-hidden="true">+</span>
           </summary>
-          <p class="mx-1 mb-[18px] text-[15px] text-ink-2">{{ __(qa[1]) }}</p>
+          <p class="mx-1 mb-[18px] text-[15px] text-ink-2">{{__ (TODO qa[1])}}</p>
         </details>
-      {% endfor %}
+      {{end}}
     </div>
 
     <div class="card relative mt-14 overflow-hidden border-0 bg-linear-to-br from-accent to-lavender px-6 py-10 text-center text-white sm:mt-20">
       <span class="absolute top-4 left-6 text-2xl opacity-80" aria-hidden="true">✦</span>
       <span class="absolute right-8 bottom-6 text-xl opacity-70" aria-hidden="true">✦</span>
-      <h2 class="text-[clamp(22px,3.6vw,32px)] font-black tracking-tight">{{ __("Which word will you take?") }}</h2>
-      <p class="mt-1 mb-5 font-bold opacity-90">{{ __("Someone else might grab it first 👀") }}</p>
-      <a class="btn border-white bg-white text-accent" href="#rooms">{{ __("Find a room ↑") }}</a>
+      <h2 class="text-[clamp(22px,3.6vw,32px)] font-black tracking-tight">{{__ "Which word will you take?"}}</h2>
+      <p class="mt-1 mb-5 font-bold opacity-90">{{__ "Someone else might grab it first 👀"}}</p>
+      <a class="btn border-white bg-white text-accent" href="#rooms">{{__ "Find a room ↑"}}</a>
     </div>
 
     <div class="mt-10 text-center">
-      <p class="mb-3 text-sm font-black text-ink-2">{{ __("Tell your friends about clk.jp 💌") }}</p>
+      <p class="mb-3 text-sm font-black text-ink-2">{{__ "Tell your friends about clk.jp 💌"}}</p>
       {% set share_url = app_url ~ "/" %}
       {% set share_text = __("Put anything after clk.jp/ — letters, voice messages, quizzes… first come, first served 🎀") %}
       {% include "partials.share" %}
     </div>
   </div>
 </section>
-{% endblock %}
+{{end}}
 
-{% block scripts %}
-  <script nonce="{{ csp_nonce() }}">
+{{define "scripts"}}
+  <script nonce="{{cspNonce}}">
     // アイデアのチップで入力欄を埋める。
     document.addEventListener('click', (event) => {
       const chip = event.target.closest('[data-fill]');
@@ -276,6 +276,6 @@
     document.addEventListener('htmx:afterSettle', (event) => {
       if (event.detail.target?.id === 'generator' || event.target?.id === 'generator') settleGenerator();
     });
-    {% if created or error("url") %}settleGenerator();{% endif %}
+    {% if created or error("url") %}settleGenerator();{{end}}
   </script>
-{% endblock %}
+{{end}}

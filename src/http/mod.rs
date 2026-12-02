@@ -1,4 +1,0 @@
-pub mod controllers;
-pub mod middleware;
-pub mod requests;
-pub mod resources;
