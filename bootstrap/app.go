@@ -101,6 +101,18 @@ func viewFuncs(ctx context.Context) template.FuncMap {
 		// tilt gives each sticker in a grid a slightly different angle...
 		"tilt":            func(i, cycle int) int { return []int{-6, 5, -3, 6, -5, 4, -4, 3}[i%cycle] },
 		"codeStatusClass": codeStatusClass,
+		"strftime": func(layout string, t any) string {
+			zone := services.From(ctx).Shortener.Zone()
+			switch t := t.(type) {
+			case time.Time:
+				return format.Strftime(layout, t.In(zone))
+			case *time.Time:
+				if t != nil {
+					return format.Strftime(layout, t.In(zone))
+				}
+			}
+			return ""
+		},
 	}
 }
 
