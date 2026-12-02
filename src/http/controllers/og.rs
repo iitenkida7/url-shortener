@@ -33,65 +33,16 @@ fn image(card: &Card, max_age: u32) -> laravel::Result<Response> {
         .into_response())
 }
 
-/// サイト全体の OG 画像。
-pub async fn site() -> laravel::Result<Response> {
-    image(
-        &Card {
-            eyebrow: "FIRST COME, FIRST SERVED".into(),
-            title: "やりたいこと、URLにして送ろう。".into(),
-            subtitle: "手紙・クイズ・相性診断・お祝い・ボイス…".into(),
-            footer: format!("{}/好きな言葉", Shortener::display_host()),
-            colors: og::theme("site"),
-        },
-        86_400,
-    )
-}
-
-/// 部屋（または短縮 URL）の OG 画像。
-pub async fn room(Params(code): Params<String>) -> laravel::Result<Response> {
-    let footer = format!("{}/{code}", Shortener::display_host());
-    let link = Link::find_by_code(&code).await?;
-    let room = match &link {
-        Some(link) if link.is_room() => Room::for_link(link).await?,
-        _ => None,
-    };
-
-    let Some(room) = room.filter(|r| !r.is_empty()) else {
-        // 空き部屋（またはまだ誰も開いていない部屋）。
-        let ja = japanese(&code);
-        let taken = link.as_ref().is_some_and(Link::is_room);
-        let card = Card {
-            eyebrow: pick(ja, "EMPTY ROOM", "空き部屋"),
-            title: format!("clk.jp/{code}"),
-            subtitle: if taken {
-                pick(
-                    ja,
-                    "Someone found it first… still empty 🫧",
-                    "誰かが見つけたけど、まだ空っぽ",
-                )
-            } else {
-                pick(
-                    ja,
-                    "Still empty. First to open it owns it 👀",
-                    "まだ空いてる。最初に開いた人のもの",
-                )
-            },
-            footer,
-            colors: og::theme("empty"),
-        };
-        return image(&card, 300);
-    };
-
-    let data = room.data_json();
+/// プラグインごとの予告（ラベル・見出し・一言）。中身そのものは出さない。
+fn teaser(
+    plugin: &str,
+    data: &Value,
+    code: &str,
+    ja: bool,
+    gated: bool,
+) -> (String, String, String) {
     let text = |key: &str| data[key].as_str().unwrap_or_default().to_owned();
-    let ja = japanese(&code) || japanese(&data.to_string());
-    let gated = room
-        .opens_at
-        .is_some_and(|at| at > laravel::now().timestamp())
-        || room.secret.is_some()
-        || room.open_limit.is_some();
-
-    let (eyebrow, title, mut subtitle) = match room.plugin.as_str() {
+    match plugin {
         "letter" => (
             pick(ja, "LETTER", "手紙"),
             pick(ja, "You've got a letter 💌", "手紙が届いてるよ"),
@@ -143,8 +94,7 @@ pub async fn room(Params(code): Params<String>) -> laravel::Result<Response> {
         "poll" => {
             let choices: Vec<&str> = data["choices"]
                 .as_array()
-                .map(|c| c.iter().filter_map(Value::as_str).collect())
-                .unwrap_or_default();
+                .map_or_default(|c| c.iter().filter_map(Value::as_str).collect());
             (
                 pick(ja, "POLL", "投票"),
                 text("question"),
@@ -157,8 +107,7 @@ pub async fn room(Params(code): Params<String>) -> laravel::Result<Response> {
                 pick(ja, "AMIDAKUJI", "あみだくじ"),
                 data["title"]
                     .as_str()
-                    .map(str::to_owned)
-                    .unwrap_or_else(|| pick(ja, "Pick a line!", "どの線にする？")),
+                    .map_or_else(|| pick(ja, "Pick a line!", "どの線にする？"), str::to_owned),
                 pick(
                     ja,
                     &format!("{lines} lines. Where will you end up?"),
@@ -173,10 +122,10 @@ pub async fn room(Params(code): Params<String>) -> laravel::Result<Response> {
         ),
         "omikuji" => (
             pick(ja, "FORTUNE", "おみくじ"),
-            data["title"]
-                .as_str()
-                .map(str::to_owned)
-                .unwrap_or_else(|| pick(ja, "Today's fortune", "今日のおみくじ")),
+            data["title"].as_str().map_or_else(
+                || pick(ja, "Today's fortune", "今日のおみくじ"),
+                str::to_owned,
+            ),
             pick(ja, "One draw a day 🔮", "1日1回引けるよ"),
         ),
         "cracker" => (
@@ -213,10 +162,10 @@ pub async fn room(Params(code): Params<String>) -> laravel::Result<Response> {
             if gated {
                 pick(ja, "A melody is waiting", "メロディが届いてるよ")
             } else {
-                data["title"]
-                    .as_str()
-                    .map(str::to_owned)
-                    .unwrap_or_else(|| pick(ja, "A melody is waiting", "メロディが届いてるよ"))
+                data["title"].as_str().map_or_else(
+                    || pick(ja, "A melody is waiting", "メロディが届いてるよ"),
+                    str::to_owned,
+                )
             },
             pick(ja, "Turn your sound on 🎵", "音を出して聞いてね"),
         ),
@@ -230,7 +179,67 @@ pub async fn room(Params(code): Params<String>) -> laravel::Result<Response> {
             pick(ja, "Open it to see where", "開いてたしかめて"),
         ),
         _ => (String::new(), format!("clk.jp/{code}"), String::new()),
+    }
+}
+
+/// サイト全体の OG 画像。
+pub async fn site() -> laravel::Result<Response> {
+    image(
+        &Card {
+            eyebrow: "FIRST COME, FIRST SERVED".into(),
+            title: "やりたいこと、URLにして送ろう。".into(),
+            subtitle: "手紙・クイズ・相性診断・お祝い・ボイス…".into(),
+            footer: format!("{}/好きな言葉", Shortener::display_host()),
+            colors: og::theme("site"),
+        },
+        86_400,
+    )
+}
+
+/// 部屋（または短縮 URL）の OG 画像。
+pub async fn room(Params(code): Params<String>) -> laravel::Result<Response> {
+    let footer = format!("{}/{code}", Shortener::display_host());
+    let link = Link::find_by_code(&code).await?;
+    let room = match &link {
+        Some(link) if link.is_room() => Room::for_link(link).await?,
+        _ => None,
     };
+
+    let Some(room) = room.filter(|r| !r.is_empty()) else {
+        // 空き部屋（またはまだ誰も開いていない部屋）。
+        let ja = japanese(&code);
+        let taken = link.as_ref().is_some_and(Link::is_room);
+        let card = Card {
+            eyebrow: pick(ja, "EMPTY ROOM", "空き部屋"),
+            title: format!("clk.jp/{code}"),
+            subtitle: if taken {
+                pick(
+                    ja,
+                    "Someone found it first… still empty 🫧",
+                    "誰かが見つけたけど、まだ空っぽ",
+                )
+            } else {
+                pick(
+                    ja,
+                    "Still empty. First to open it owns it 👀",
+                    "まだ空いてる。最初に開いた人のもの",
+                )
+            },
+            footer,
+            colors: og::theme("empty"),
+        };
+        return image(&card, 300);
+    };
+
+    let data = room.data_json();
+    let ja = japanese(&code) || japanese(&data.to_string());
+    let gated = room
+        .opens_at
+        .is_some_and(|at| at > laravel::now().timestamp())
+        || room.secret.is_some()
+        || room.open_limit.is_some();
+
+    let (eyebrow, title, mut subtitle) = teaser(&room.plugin, &data, &code, ja, gated);
 
     // 開け方の予告（中身は出さない）。
     if room.secret.is_some() {

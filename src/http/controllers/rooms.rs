@@ -3,6 +3,7 @@
 
 use laravel::axum::http::{StatusCode, header};
 use laravel::config::Section;
+use laravel::db;
 use laravel::http::{Redirect, Request, Response};
 use laravel::model::{create, update};
 use laravel::prelude::*;
@@ -20,7 +21,7 @@ use crate::config::Shortener;
 use crate::http::controllers::links::{gone, record_click};
 use crate::http::resources::LinkResource;
 use crate::models::{EMPTY, KIND_ROOM, Link, Report, Room, RoomEntry, RoomOpen};
-use crate::rooms::{self, Ctx, EntryCtx, Input, PluginInfo};
+use crate::rooms::{self, Ctx, EntryCtx, Input, Plugin, PluginInfo};
 use crate::support::lang::{Locale, translate};
 use crate::support::rooms::{
     self as rules, Gate, MAX_ENTRIES, REPORTS_TO_HIDE, STICKERS, check_opens_at, check_stickers,
@@ -96,6 +97,60 @@ struct EntryView {
     sticker: Option<String>,
     mine: bool,
     created_at: Timestamp,
+}
+
+impl EntryView {
+    fn of(entry: &RoomEntry, visitor: &str) -> Self {
+        Self {
+            mine: entry.author == visitor,
+            name: entry.name.clone(),
+            body: entry.body.clone(),
+            value: entry.value,
+            sticker: entry.sticker.clone(),
+            created_at: entry.created_at,
+        }
+    }
+}
+
+/// 部屋の書き込み（寄せ書き・投票など）を、表示に使う形にまとめたもの。
+#[derive(Default)]
+struct Entries {
+    /// 見せてよい書き込み（持ち主だけに見せるプラグインでは、持ち主以外は空）。
+    entries: Vec<EntryView>,
+    /// 自分の書き込み。
+    my_entries: Vec<EntryView>,
+    /// 自分の最初の書き込みの値（投票した選択肢など）。
+    my_entry: Option<Option<i64>>,
+    has_entry: bool,
+    /// 値ごとの件数（投票の集計・くじの残りなど）。
+    counts: Vec<i64>,
+    value_sum: i64,
+    entry_count: usize,
+}
+
+impl Entries {
+    async fn load(room: &Room, visitor: &str, show_all: bool) -> laravel::Result<Self> {
+        let rows: Vec<RoomEntry> = RoomEntry::query()
+            .filter(RoomEntry::room_id.eq(room.id))
+            .latest(RoomEntry::id)
+            .limit(500)
+            .get()
+            .await?;
+        let mine: Vec<&RoomEntry> = rows.iter().filter(|e| e.author == visitor).collect();
+        Ok(Self {
+            my_entry: mine.first().map(|e| e.value),
+            has_entry: !mine.is_empty(),
+            my_entries: mine.iter().map(|e| EntryView::of(e, visitor)).collect(),
+            counts: value_counts(&rows),
+            value_sum: rows.iter().filter_map(|e| e.value).sum(),
+            entry_count: rows.len(),
+            entries: if show_all {
+                rows.iter().map(|e| EntryView::of(e, visitor)).collect()
+            } else {
+                Vec::new()
+            },
+        })
+    }
 }
 
 /// 存在しないコード：bot 以外の最初のアクセスで部屋を作り、その人を持ち主にする。
@@ -186,7 +241,7 @@ pub async fn show(
 
     // 開け方の付いていない URL はそのまま転送（SNS の OGP も転送先のものになる）。
     // 持ち主は自分の部屋の中身をいつでも見られる（一度きりも消費しない）。
-    let gate = if plugin.is_some_and(|p| p.gated()) && !is_owner {
+    let gate = if plugin.is_some_and(Plugin::gated) && !is_owner {
         rules::gate(&room, &visitor, session, &code).await?
     } else {
         None
@@ -201,38 +256,20 @@ pub async fn show(
         "placed"
     };
 
-    let entries: Vec<RoomEntry> = match plugin {
-        Some(p) if p.accepts_entries() && gate.is_none() => {
-            RoomEntry::query()
-                .filter(RoomEntry::room_id.eq(room.id))
-                .latest(RoomEntry::id)
-                .limit(500)
-                .get()
-                .await?
-        }
-        _ => Vec::new(),
+    let Entries {
+        entries,
+        my_entries,
+        my_entry,
+        has_entry,
+        counts,
+        value_sum,
+        entry_count,
+    } = if plugin.is_some_and(Plugin::accepts_entries) && gate.is_none() {
+        let show_all = plugin.is_some_and(Plugin::entries_public) || is_owner;
+        Entries::load(&room, &visitor, show_all).await?
+    } else {
+        Entries::default()
     };
-    let my_entry = entries
-        .iter()
-        .find(|e| e.author == visitor)
-        .map(|e| e.value);
-    let has_entry = entries.iter().any(|e| e.author == visitor);
-    let show_entries = plugin.is_some_and(|p| p.entries_public()) || is_owner;
-    let counts = value_counts(&entries);
-    let value_sum: i64 = entries.iter().filter_map(|e| e.value).sum();
-    let entry_count = entries.len();
-    let my_entries: Vec<EntryView> = entries
-        .iter()
-        .filter(|e| e.author == visitor)
-        .map(|e| EntryView {
-            mine: true,
-            name: e.name.clone(),
-            body: e.body.clone(),
-            value: e.value,
-            sticker: e.sticker.clone(),
-            created_at: e.created_at,
-        })
-        .collect();
     // 訪問者・部屋・日付（表示タイムゾーン）で決まる数。おみくじなど「1 日 1 回」の結果に使う。
     let today = laravel::now()
         .timestamp()
@@ -244,22 +281,6 @@ pub async fn show(
         16,
     )
     .unwrap_or(0);
-    let entries: Vec<EntryView> = if show_entries {
-        entries
-            .into_iter()
-            .map(|e| EntryView {
-                mine: e.author == visitor,
-                name: e.name,
-                body: e.body,
-                value: e.value,
-                sticker: e.sticker,
-                created_at: e.created_at,
-            })
-            .collect()
-    } else {
-        Vec::new()
-    };
-
     let data = room.data_json();
     let stickers = room.sticker_list();
     let plugin = plugin.map(PluginInfo::from);
@@ -274,7 +295,11 @@ pub async fn show(
     let has_secret = room.secret.is_some();
     let open_limit = room.open_limit;
     let opens_left = match open_limit {
-        Some(limit) => Some((limit as u64).saturating_sub(rules::opens(&room).await?)),
+        Some(limit) => Some(
+            u64::try_from(limit)
+                .unwrap_or(0)
+                .saturating_sub(rules::opens(&room).await?),
+        ),
         None => None,
     };
     let locked_at = room.locked_at;
@@ -351,7 +376,7 @@ pub async fn place(
     let input = form.into_input();
     let t = |key: &str| translate(locale, key);
 
-    let Some((mut link, mut room)) = room_link(&code).await? else {
+    let Some((mut link, room)) = room_link(&code).await? else {
         return Err(laravel::abort(404));
     };
     let visitor = rules::visitor(&session);
@@ -362,7 +387,9 @@ pub async fn place(
         invalid!(plugin => t("Only the person who found this room first can place something."));
     }
     let placement = validate_placement(&settings, &input, locale, &ip_hash).await?;
-    write_placement(&mut link, &mut room, placement).await?;
+    if !write_placement(&mut link, &room, placement).await? {
+        invalid!(plugin => t("Something is already in this room. It can't be changed."));
+    }
 
     session.flash("placed", true);
     Ok(back(&code))
@@ -449,21 +476,15 @@ async fn validate_placement(
     })
 }
 
-/// 検証済みの内容を部屋に書き込み、鍵をかける。
+/// 検証済みの内容を空き部屋に書き込む。部屋がもう空でなければ何もせず `false`
+/// （二重送信や同時の送信で、置いたものが上書きされないように）。
 async fn write_placement(
     link: &mut Link,
-    room: &mut Room,
+    room: &Room,
     placement: Placement,
-) -> laravel::Result<()> {
-    if let Some((url, host)) = placement.redirect {
-        update!(link {
-            url: url,
-            host: host
-        })
-        .await?;
-    }
+) -> laravel::Result<bool> {
     let now = laravel::now().timestamp();
-    update!(room {
+    let written = update!(Room::query().filter(Room::id.eq(room.id) & Room::plugin.eq(EMPTY)) {
         plugin: placement.plugin.id(),
         data: Some(placement.data),
         stickers: placement.stickers,
@@ -473,7 +494,18 @@ async fn write_placement(
         hint: placement.hint,
         locked_at: Some(now),
     })
-    .await
+    .await?;
+    if written == 0 {
+        return Ok(false);
+    }
+    if let Some((url, host)) = placement.redirect {
+        update!(link {
+            url: url,
+            host: host
+        })
+        .await?;
+    }
+    Ok(true)
 }
 
 // ---------------------------------------------------------------------------
@@ -612,8 +644,12 @@ pub async fn create_room(
     // 中身を全部検証してから部屋をつくる（入力ミスで空き部屋を残さない）。
     let placement = validate_placement(&settings, &input, locale, &ip_hash).await?;
 
-    let (mut link, mut room) = match existing {
-        Some((link, mut room)) => {
+    // リンク・部屋・中身はまとめて書く。途中で失敗したら全部なかったことにする（空き部屋を残さない）。
+    if existing.is_none() && !rules::claim_allowed(&ip_hash).await? {
+        invalid!(code => t("You're making rooms too fast. Please wait a bit."));
+    }
+    let placed = db::transaction(async |_| {
+        let (mut link, room) = if let Some((link, mut room)) = existing {
             let now = laravel::now().timestamp();
             update!(room {
                 owner: visitor.clone(),
@@ -621,12 +657,8 @@ pub async fn create_room(
             })
             .await?;
             (link, room)
-        }
-        None => {
-            if !rules::claim_allowed(&ip_hash).await? {
-                invalid!(code => t("You're making rooms too fast. Please wait a bit."));
-            }
-            let link = match create!(Link {
+        } else {
+            let Ok(link) = create!(Link {
                 code: code.clone(),
                 url: "",
                 host: "",
@@ -634,9 +666,8 @@ pub async fn create_room(
                 kind: KIND_ROOM
             })
             .await
-            {
-                Ok(link) => link,
-                Err(_) => invalid!(code => t("That word is already taken. Try another one!")),
+            else {
+                return Ok(false);
             };
             let room = create!(Room {
                 link: &link,
@@ -646,9 +677,13 @@ pub async fn create_room(
             })
             .await?;
             (link, room)
-        }
-    };
-    write_placement(&mut link, &mut room, placement).await?;
+        };
+        write_placement(&mut link, &room, placement).await
+    })
+    .await?;
+    if !placed {
+        invalid!(code => t("That word is already taken. Try another one!"));
+    }
 
     session.flash("placed", true);
     Ok(back(&code))
@@ -776,7 +811,7 @@ async fn record_open(
     let first: Vec<RoomOpen> = RoomOpen::query()
         .filter(RoomOpen::room_id.eq(room.id))
         .oldest(RoomOpen::id)
-        .limit(limit as u64)
+        .limit(u64::try_from(limit).unwrap_or(0))
         .get()
         .await?;
     if !first.iter().any(|o| o.visitor == visitor) {
@@ -820,7 +855,7 @@ pub async fn close(session: Session, Params(code): Params<String>) -> laravel::R
     let Some((_, mut room)) = room_link(&code).await? else {
         return Err(laravel::abort(404));
     };
-    let closable = rooms::find(&room.plugin).is_some_and(|p| p.closable());
+    let closable = rooms::find(&room.plugin).is_some_and(Plugin::closable);
     if closable && rules::is_owner(&room, &rules::visitor(&session)) && room.closed_at.is_none() {
         let now = laravel::now().timestamp();
         update!(room {
@@ -839,9 +874,9 @@ pub async fn report(session: Session, Params(code): Params<String>) -> laravel::
     let reporter = rules::visitor(&session);
     let already = Report::query()
         .filter(Report::link_id.eq(link.id) & Report::reporter.eq(reporter.clone()))
-        .count()
+        .exists()
         .await?;
-    if already == 0 {
+    if !already {
         create!(Report {
             link_id: link.id,
             reporter: reporter
@@ -879,8 +914,12 @@ pub async fn stats_or_room(
 fn value_counts(entries: &[RoomEntry]) -> Vec<i64> {
     let mut counts: Vec<i64> = Vec::new();
     for entry in entries {
-        if let Some(v) = entry.value.filter(|v| (0..64).contains(v)) {
-            let v = v as usize;
+        // 選択肢の番号として使う値（0〜63）だけを数える。
+        if let Some(v) = entry
+            .value
+            .and_then(|v| usize::try_from(v).ok())
+            .filter(|v| *v < 64)
+        {
             if counts.len() <= v {
                 counts.resize(v + 1, 0);
             }

@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # ---- build ----
-FROM rust:1.100-bookworm AS build
+FROM rust:1.100-trixie AS build
 WORKDIR /app
 
 # 依存だけ先にビルドしてキャッシュする（空の lib / main でビルド）。
@@ -22,7 +22,7 @@ RUN touch src/main.rs src/lib.rs \
  && ./target/release/clk list > /dev/null
 
 # ---- runtime ----
-FROM debian:bookworm-slim
+FROM debian:trixie-slim
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates tzdata sqlite3 fonts-noto-color-emoji curl \
  && rm -rf /var/lib/apt/lists/* \

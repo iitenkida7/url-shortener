@@ -7,7 +7,7 @@
 //! 横線（はしご）は置いたときにランダムに決めて `data.rungs` に保存する。みんな同じはしごを見る。
 //! 結果はサーバーがたどって決め、書き込みの `body` に行き先の番号を残す。
 
-use rand::Rng;
+use rand::{Rng, RngExt};
 use serde_json::{Value, json};
 
 use crate::rooms::{Ctx, EntryCtx, Input, NewEntry, Placed, Plugin};
@@ -29,7 +29,7 @@ pub fn ladder(lines: usize, rng: &mut impl Rng) -> Vec<[usize; 2]> {
     for row in 0..ROWS {
         let mut col = 0;
         while col + 1 < lines {
-            if rng.gen_bool(0.45) {
+            if rng.random_bool(0.45) {
                 rungs.push([row, col]);
                 col += 2;
             } else {
@@ -67,15 +67,12 @@ pub fn trace(rungs: &[[usize; 2]], start: usize) -> usize {
 }
 
 fn rungs_of(data: &Value) -> Vec<[usize; 2]> {
-    data["rungs"]
-        .as_array()
-        .map(|rungs| {
-            rungs
-                .iter()
-                .filter_map(|r| Some([r[0].as_u64()? as usize, r[1].as_u64()? as usize]))
-                .collect()
-        })
-        .unwrap_or_default()
+    data["rungs"].as_array().map_or_default(|rungs| {
+        rungs
+            .iter()
+            .filter_map(|r| Some([r[0].as_u64()? as usize, r[1].as_u64()? as usize]))
+            .collect()
+    })
 }
 
 impl Plugin for Amida {
@@ -111,7 +108,7 @@ impl Plugin for Amida {
             return Err("Each result can be up to 20 characters.");
         }
         let free = input.text("mode").as_deref() == Some("free");
-        let rungs = ladder(goals.len(), &mut rand::thread_rng());
+        let rungs = ladder(goals.len(), &mut rand::rng());
         Ok(Placed::data(json!({
             "title": title,
             "goals": goals,
@@ -133,8 +130,8 @@ impl Plugin for Amida {
         let free = data["free"].as_bool().unwrap_or(false);
         let Some(start) = input
             .number("line")
-            .filter(|l| (0..lines as i64).contains(l))
-            .map(|l| l as usize)
+            .and_then(|l| usize::try_from(l).ok())
+            .filter(|l| *l < lines)
         else {
             return Err("Pick a line.");
         };

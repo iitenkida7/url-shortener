@@ -333,7 +333,7 @@ pub async fn report(settings: &Shortener, locale: Locale, link_id: i64) -> larav
         let count = by_day.get(&key).copied().unwrap_or(0);
         let weekday = lang::translate(
             locale,
-            weekdays[date.weekday().to_monday_zero_offset() as usize],
+            weekdays[usize::try_from(date.weekday().to_monday_zero_offset()).unwrap_or(0)],
         );
         daily.push(Bar {
             label: format!("{}/{}", date.month(), date.day()),
@@ -353,7 +353,7 @@ pub async fn report(settings: &Shortener, locale: Locale, link_id: i64) -> larav
         }
         date = date.tomorrow().unwrap_or(today);
     }
-    let today_count = daily.last().map(|b| b.count).unwrap_or(0);
+    let today_count = daily.last().map_or(0, |b| b.count);
     let last_7_days: i64 = by_day
         .iter()
         .filter(|(d, _)| d.as_str() >= week_start.to_string().as_str())
@@ -376,8 +376,8 @@ pub async fn report(settings: &Shortener, locale: Locale, link_id: i64) -> larav
     let mut by_hour = [0i64; 24];
     for row in &rows {
         let hour: i64 = row.try_get("h")?;
-        if (0..24).contains(&hour) {
-            by_hour[hour as usize] = row.try_get("c")?;
+        if let Some(slot) = usize::try_from(hour).ok().and_then(|h| by_hour.get_mut(h)) {
+            *slot = row.try_get("c")?;
         }
     }
     let mut hours: Vec<Bar> = by_hour

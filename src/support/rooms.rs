@@ -61,13 +61,12 @@ pub fn valid_code(code: &str) -> bool {
 
 /// ブラウザごとの訪問者トークン（セッションに保存）のハッシュ。持ち主・投票者・書き込みの判定に使う。
 pub fn visitor(session: &Session) -> String {
-    let token = match session.get::<String>(VISITOR_KEY) {
-        Some(token) => token,
-        None => {
-            let token = laravel::str::random(40);
-            session.put(VISITOR_KEY, &token);
-            token
-        }
+    let token = if let Some(token) = session.get::<String>(VISITOR_KEY) {
+        token
+    } else {
+        let token = laravel::str::random(40);
+        session.put(VISITOR_KEY, &token);
+        token
     };
     abuse::fingerprint(&format!("visitor|{token}"))
 }
@@ -257,11 +256,13 @@ pub async fn gate(
         if has_opened(room, visitor).await? {
             return Ok(None);
         }
-        return Ok(Some(if opens(room).await? < limit as u64 {
-            Gate::Unopened
-        } else {
-            Gate::AlreadyOpened
-        }));
+        return Ok(Some(
+            if opens(room).await? < u64::try_from(limit).unwrap_or(0) {
+                Gate::Unopened
+            } else {
+                Gate::AlreadyOpened
+            },
+        ));
     }
     Ok(None)
 }
@@ -275,11 +276,10 @@ pub async fn opens(room: &Room) -> laravel::Result<u64> {
 }
 
 pub async fn has_opened(room: &Room, visitor: &str) -> laravel::Result<bool> {
-    Ok(RoomOpen::query()
+    RoomOpen::query()
         .filter(RoomOpen::room_id.eq(room.id) & RoomOpen::visitor.eq(visitor.to_owned()))
-        .count()
-        .await?
-        > 0)
+        .exists()
+        .await
 }
 
 pub fn unlocked(session: &Session, code: &str) -> bool {
