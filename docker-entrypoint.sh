@@ -1,9 +1,5 @@
 #!/bin/sh
+# 起動のたびにマイグレーションを流してから、サーバー（定期掃除の tick も同じプロセス）を起動する。
 set -e
-
-# serve の前にマイグレーションを流す（SQLite は /data ボリューム上）。
-if [ "$1" = "serve" ]; then
-  /app/clk migrate --force --no-interaction
-fi
-
-exec /app/clk "$@"
+/app/app migrate --force
+exec /app/app "$@"

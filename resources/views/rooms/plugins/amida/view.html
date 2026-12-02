@@ -1,105 +1,86 @@
-{# 🪜 あみだくじ。線（上の丸）を選ぶと、はしごをたどって下の結果に着く。 #}
-{% set goals = data.goals %}
-{% set n = goals | length %}
-{% set rows = data.rows or 9 %}
-{% set free = data.free %}
-{% set mine = my_entries[0] if my_entries else none %}
-{% set taken_lines = counts | length %}
-{% set picked = entries | map(attribute="value") | list %}
-{% set reached = entries | map(attribute="body") | list %}
-{% set left = n - (counts | select | list | length) %}
-{% set can_pick = not mine and not is_owner and not closed and (free or left > 0) %}
-{# 線をたどって見せるもの：1 本 1 人ならみんなの線、誰でもモードなら自分の線だけ。 #}
-{% set starts = picked if not free else [] %}
-{% set my_start = mine.value if mine else none %}
-
+{{/* 🪜 あみだくじ。線（上の丸）を選ぶと、はしごをたどって下の結果に着く。 */}}
+{{$d := .Detail}}
 <section class="card px-4 py-7 sm:px-8">
   <div class="text-center">
     <div class="text-5xl">🪜</div>
-    <h2 class="mt-2 text-[22px] leading-snug font-black text-balance break-words">{{ data.title or __("Amidakuji") }}</h2>
+    <h2 class="mt-2 text-[22px] leading-snug font-black text-balance break-words">{{or $d.Title (__ "Amidakuji")}}</h2>
     <p class="mt-1 text-sm text-muted">
-      {{ __(":count picked", count=entry_count) }}{% if not free %} · {{ __(":count lines left", count=left) }}{% endif %}{% if closed %} · 🔒 {{ __("Closed") }}{% endif %}
+      {{__ ":count picked" "count" .EntryCount}}{{if not $d.Free}} · {{__ ":count lines left" "count" $d.Left}}{{end}}{{if .Closed}} · 🔒 {{__ "Closed"}}{{end}}
     </p>
   </div>
 
-  {% if mine %}
-    {% set my_goal = goals[mine.body | int] %}
+  {{if $d.Mine}}
     <div class="mx-auto mt-5 max-w-[340px] rounded-[24px] bg-accent-soft px-6 py-5 text-center" data-amida-result>
-      <p class="text-sm font-black text-ink-2">{{ __("You got…") }}</p>
-      <p class="mt-1 text-[28px] leading-tight font-black break-words">{{ my_goal }}</p>
+      <p class="text-sm font-black text-ink-2">{{__ "You got…"}}</p>
+      <p class="mt-1 text-[28px] leading-tight font-black break-words">{{$d.MyGoal}}</p>
     </div>
-  {% endif %}
+  {{end}}
 
-  <form class="mt-6" method="post" action="{{ path }}/entry" autocomplete="off">
-    {{ csrf_field() }}
-    {% if can_pick %}
-      <input class="field mx-auto mb-4 max-w-[340px] text-center" name="f[entry_name]" maxlength="20" placeholder="{{ __("Your name (optional)") }}">
-      <p class="mb-2 text-center text-sm font-black text-accent">{{ __("Pick a line 👇") }}</p>
-    {% endif %}
+  <form class="mt-6" method="post" action="{{.Path}}/entry" autocomplete="off">
+    {{csrfField}}
+    {{if $d.CanPick}}
+      <input class="field mx-auto mb-4 max-w-[340px] text-center" name="f[entry_name]" maxlength="20" placeholder="{{__ "Your name (optional)"}}">
+      <p class="mb-2 text-center text-sm font-black text-accent">{{__ "Pick a line 👇"}}</p>
+    {{end}}
 
-    {# 上：線の入り口 #}
-    <div class="grid gap-1" style="grid-template-columns: repeat({{ n }}, minmax(0, 1fr))">
-      {% for i in range(n) %}
-        {% set who = (entries | selectattr("value", "eq", i) | first) if not free else none %}
+    {{/* 上：線の入り口 */}}
+    <div class="grid gap-1" style="grid-template-columns: repeat({{$d.N}}, minmax(0, 1fr))">
+      {{range $d.Lines}}
         <div class="flex min-w-0 flex-col items-center gap-1">
-          {% if mine and mine.value == i %}
-            <span class="grid size-10 place-items-center rounded-full bg-accent text-base font-black text-white" title="{{ __("you") }}">★</span>
-          {% elif who %}
-            <span class="grid size-10 place-items-center rounded-full bg-lavender-soft text-xs font-black text-ink-2" title="{{ who.name or __("anonymous") }}">✓</span>
-          {% elif can_pick %}
-            <button class="grid size-10 cursor-pointer place-items-center rounded-full bg-field text-base font-black transition hover:bg-accent hover:text-white focus-visible:ring-4 focus-visible:ring-accent/30" type="submit" name="f[line]" value="{{ i }}" aria-label="{{ __("Line :n", n=(i + 1)) }}">{{ i + 1 }}</button>
-          {% else %}
-            <span class="grid size-10 place-items-center rounded-full bg-field text-base font-black text-muted">{{ i + 1 }}</span>
-          {% endif %}
-          <span class="w-full truncate text-center text-[10px] font-bold text-muted">{% if mine and mine.value == i %}{{ mine.name or __("you") }}{% elif who %}{{ who.name or __("someone") }}{% else %}&nbsp;{% endif %}</span>
+          {{if .IsMine}}
+            <span class="grid size-10 place-items-center rounded-full bg-accent text-base font-black text-white" title="{{__ "you"}}">★</span>
+          {{else if .Who}}
+            <span class="grid size-10 place-items-center rounded-full bg-lavender-soft text-xs font-black text-ink-2" title="{{or .Who.Name (__ "anonymous")}}">✓</span>
+          {{else if .CanPick}}
+            <button class="grid size-10 cursor-pointer place-items-center rounded-full bg-field text-base font-black transition hover:bg-accent hover:text-white focus-visible:ring-4 focus-visible:ring-accent/30" type="submit" name="f[line]" value="{{.Index}}" aria-label="{{__ "Line :n" "n" .Number}}">{{.Number}}</button>
+          {{else}}
+            <span class="grid size-10 place-items-center rounded-full bg-field text-base font-black text-muted">{{.Number}}</span>
+          {{end}}
+          <span class="w-full truncate text-center text-[10px] font-bold text-muted">{{if .IsMine}}{{or $d.Mine.Name (__ "you")}}{{else if .Who}}{{or .Who.Name (__ "someone")}}{{else}}&nbsp;{{end}}</span>
         </div>
-      {% endfor %}
+      {{end}}
     </div>
   </form>
 
-  {# はしご。横線は data.rungs（[段, 左の線]）。たどる線は JS が描く。 #}
-  {% set h = rows * 30 + 30 %}
-  <svg class="mt-1 block h-[300px] w-full" viewBox="0 0 {{ n * 100 }} {{ h }}" preserveAspectRatio="none" aria-hidden="true"
-       data-amida='{{ {"rows": rows, "rungs": data.rungs, "starts": starts, "mine": my_start} | tojson }}'>
+  {{/* はしご。横線は data.rungs（[段, 左の線]）。たどる線は JS が描く。 */}}
+  <svg class="mt-1 block h-[300px] w-full" viewBox="0 0 {{$d.Width}} {{$d.Height}}" preserveAspectRatio="none" aria-hidden="true"
+       {{$d.Ladder}}>
     <g stroke="var(--color-ink-2)" stroke-width="3" stroke-linecap="round" vector-effect="non-scaling-stroke" fill="none">
-      {% for i in range(n) %}
-        <line x1="{{ i * 100 + 50 }}" y1="0" x2="{{ i * 100 + 50 }}" y2="{{ h }}" vector-effect="non-scaling-stroke"/>
-      {% endfor %}
-      {% for r in data.rungs %}
-        <line x1="{{ r[1] * 100 + 50 }}" y1="{{ r[0] * 30 + 30 }}" x2="{{ r[1] * 100 + 150 }}" y2="{{ r[0] * 30 + 30 }}" vector-effect="non-scaling-stroke"/>
-      {% endfor %}
+      {{range $d.Rails}}
+        <line x1="{{.}}" y1="0" x2="{{.}}" y2="{{$d.Height}}" vector-effect="non-scaling-stroke"/>
+      {{end}}
+      {{range $d.Rungs}}
+        <line x1="{{.X1}}" y1="{{.Y}}" x2="{{.X2}}" y2="{{.Y}}" vector-effect="non-scaling-stroke"/>
+      {{end}}
     </g>
   </svg>
 
-  {# 下：結果。見えるのは、持ち主・自分の結果・（1 本 1 人なら）誰かが着いた結果。 #}
-  <div class="mt-1 grid gap-1" style="grid-template-columns: repeat({{ n }}, minmax(0, 1fr))">
-    {% for goal in goals %}
-      {% set idx = loop.index0 | string %}
-      {% set is_mine = mine and mine.body == idx %}
-      {% set open = is_owner or is_mine or (not free and idx in reached) or (not free and left == 0) %}
+  {{/* 下：結果。見えるのは、持ち主・自分の結果・（1 本 1 人なら）誰かが着いた結果。 */}}
+  <div class="mt-1 grid gap-1" style="grid-template-columns: repeat({{$d.N}}, minmax(0, 1fr))">
+    {{range $d.Goals}}
       <div class="grid min-h-16 place-items-center rounded-xl px-1 py-2 text-center text-[12px] leading-tight font-black break-words
-                  {{ 'bg-accent text-white' if is_mine else ('bg-field' if open else 'bg-line-2 text-muted') }}">
-        {{ goal if open else "？" }}
+                  {{if .IsMine}}bg-accent text-white{{else if .Open}}bg-field{{else}}bg-line-2 text-muted{{end}}">
+        {{if .Open}}{{.Text}}{{else}}？{{end}}
       </div>
-    {% endfor %}
+    {{end}}
   </div>
 
-  {% if error("entry") %}<p class="mt-3 text-center text-sm font-bold text-bad" role="alert">{{ error("entry") }}</p>{% endif %}
+  {{with error "entry"}}<p class="mt-3 text-center text-sm font-bold text-bad" role="alert">{{.}}</p>{{end}}
 
-  {% if not free and entries %}
-    <h3 class="mt-7 mb-2 text-sm font-black text-ink-2">🎟 {{ __("Results") }}</h3>
+  {{if and (not $d.Free) .Entries}}
+    <h3 class="mt-7 mb-2 text-sm font-black text-ink-2">🎟 {{__ "Results"}}</h3>
     <ul class="grid gap-1.5">
-      {% for e in entries %}
+      {{range $d.Results}}
         <li class="flex justify-between gap-3 border-b border-line py-2 text-sm font-bold">
-          <span class="truncate">{{ e.name or __("anonymous") }}{% if e.mine %} ({{ __("you") }}){% endif %}</span>
-          <span class="text-right">{{ goals[e.body | int] }}</span>
+          <span class="truncate">{{or .Entry.Name (__ "anonymous")}}{{if .Entry.Mine}} ({{__ "you"}}){{end}}</span>
+          <span class="text-right">{{.Goal}}</span>
         </li>
-      {% endfor %}
+      {{end}}
     </ul>
-  {% endif %}
+  {{end}}
 </section>
 
-<script nonce="{{ csp_nonce() }}">
+<script nonce="{{cspNonce}}">
   // 選んだ線をはしごに沿ってたどる。自分の線は上から順に描き、ほかの人の線はそのまま描く。
   for (const svg of document.querySelectorAll('svg[data-amida]')) {
     const { rows, rungs, starts, mine: myStart } = JSON.parse(svg.dataset.amida);

@@ -1,63 +1,60 @@
-{% set mine = my_entries[0] if my_entries else none %}
 <section class="card px-5 py-7 sm:px-8">
   <div class="text-center">
     <div class="text-4xl">🎯</div>
-    <h2 class="mt-2 text-[22px] font-black text-balance break-words">{{ data.title }}</h2>
-    <p class="mt-1 text-sm text-muted">{{ __(":count questions", count=(data.questions | length)) }} · {{ __(":count took it", count=entry_count) }}</p>
+    <h2 class="mt-2 text-[22px] font-black text-balance break-words">{{.Data.title}}</h2>
+    <p class="mt-1 text-sm text-muted">{{__ ":count questions" "count" (len .Detail.Questions)}} · {{__ ":count took it" "count" .EntryCount}}</p>
   </div>
 
-  {% if mine %}
+  {{if .Detail.Mine}}
+    {{$mine := .Detail.Mine}}
     <div class="mx-auto mt-6 max-w-[340px] rounded-[28px] bg-linear-to-br from-lemon-soft to-accent-soft px-6 py-7 text-center" style="animation: pop .5s ease">
-      <p class="text-sm font-black text-ink-2">{{ data.title }}</p>
-      <p class="mt-1 text-[64px] leading-none font-black tabular-nums text-accent">{{ mine.value }}<span class="text-2xl">{{ __("pts") }}</span></p>
+      <p class="text-sm font-black text-ink-2">{{.Data.title}}</p>
+      <p class="mt-1 text-[64px] leading-none font-black tabular-nums text-accent">{{$mine.Value}}<span class="text-2xl">{{__ "pts"}}</span></p>
       <p class="mt-3 font-black">
-        {% if mine.value == 100 %}{{ __("Perfect! Certified bestie 👑") }}{% elif mine.value >= 70 %}{{ __("You really know them 💯") }}{% elif mine.value >= 40 %}{{ __("Not bad! Study up 📚") }}{% else %}{{ __("Who even are you?? 😂") }}{% endif %}
+        {{if eq $mine.Value 100}}{{__ "Perfect! Certified bestie 👑"}}{{else if ge $mine.Value 70}}{{__ "You really know them 💯"}}{{else if ge $mine.Value 40}}{{__ "Not bad! Study up 📚"}}{{else}}{{__ "Who even are you?? 😂"}}{{end}}
       <div class="mt-4">
-        {% set share_url = short_url %}
-        {% set share_text = __("I got :score on “:title” 🎯 How about you?", score=mine.value, title=data.title) %}
-        {% include "partials.share" %}
+        {{template "partials.share" (dict "URL" .ShortURL "Text" (__ "I got :score on “:title” 🎯 How about you?" "score" $mine.Value "title" .Data.title) "QR" "")}}
       </div>
       </p>
     </div>
-  {% elif is_owner %}
+  {{else if .IsOwner}}
     <ol class="mt-6 grid gap-3">
-      {% for q in data.questions %}
-        <li class="rounded-2xl bg-lavender-soft/60 px-4 py-3"><p class="font-black">Q{{ loop.index }}. {{ q.text }}</p><p class="mt-1 text-sm text-good">✓ {{ q.choices[q.answer] }}</p></li>
-      {% endfor %}
+      {{range $i, $q := .Detail.Questions}}
+        <li class="rounded-2xl bg-lavender-soft/60 px-4 py-3"><p class="font-black">Q{{inc $i}}. {{$q.Text}}</p><p class="mt-1 text-sm text-good">✓ {{$q.RightChoice}}</p></li>
+      {{end}}
     </ol>
-  {% else %}
-    <form class="mt-6 grid gap-4" method="post" action="{{ path }}/entry" autocomplete="off">
-      {{ csrf_field() }}
-      {% for q in data.questions %}
-        {% set qi = loop.index0 %}
+  {{else}}
+    <form class="mt-6 grid gap-4" method="post" action="{{.Path}}/entry" autocomplete="off">
+      {{csrfField}}
+      {{range $qi, $q := .Detail.Questions}}
         <fieldset class="border-b border-line pb-5">
-          <legend class="px-1 font-black">Q{{ loop.index }}. {{ q.text }}</legend>
+          <legend class="px-1 font-black">Q{{inc $qi}}. {{$q.Text}}</legend>
           <div class="mt-1 grid gap-2">
-            {% for c in q.choices %}
+            {{range $ci, $c := $q.Choices}}
               <label class="cursor-pointer">
-                <input class="peer sr-only" type="radio" name="f[a{{ qi }}]" value="{{ loop.index0 }}" required>
-                <span class="block rounded-2xl border-2 border-line bg-surface px-4 py-2.5 font-bold transition peer-checked:border-accent peer-checked:bg-accent-soft">{{ c }}</span>
+                <input class="peer sr-only" type="radio" name="f[a{{$qi}}]" value="{{$ci}}" required>
+                <span class="block rounded-2xl border-2 border-line bg-surface px-4 py-2.5 font-bold transition peer-checked:border-accent peer-checked:bg-accent-soft">{{$c}}</span>
               </label>
-            {% endfor %}
+            {{end}}
           </div>
         </fieldset>
-      {% endfor %}
-      <input class="field" name="f[entry_name]" maxlength="20" placeholder="{{ __("Your name for the ranking (optional)") }}">
-      <button class="btn btn-primary h-13 w-full text-base" type="submit">{{ __("See my score") }}</button>
-      {% if error("entry") %}<p class="text-sm font-bold text-bad" role="alert">{{ error("entry") }}</p>{% endif %}
+      {{end}}
+      <input class="field" name="f[entry_name]" maxlength="20" placeholder="{{__ "Your name for the ranking (optional)"}}">
+      <button class="btn btn-primary h-13 w-full text-base" type="submit">{{__ "See my score"}}</button>
+      {{with error "entry"}}<p class="text-sm font-bold text-bad" role="alert">{{.}}</p>{{end}}
     </form>
-  {% endif %}
+  {{end}}
 
-  {% if entries %}
-    <h3 class="mt-8 mb-2 text-sm font-black text-ink-2">🏆 {{ __("Ranking") }}</h3>
+  {{if .Entries}}
+    <h3 class="mt-8 mb-2 text-sm font-black text-ink-2">🏆 {{__ "Ranking"}}</h3>
     <ol class="grid gap-2">
-      {% for e in (entries | sort(attribute="value", reverse=true))[:10] %}
-        <li class="flex items-center gap-3 rounded-2xl {{ 'bg-lemon-soft' if loop.first else 'bg-line-2' }} px-4 py-2.5 font-bold">
-          <span class="w-6 text-center">{{ ["🥇", "🥈", "🥉"][loop.index0] if loop.index0 < 3 else loop.index }}</span>
-          <span class="min-w-0 flex-1 truncate">{{ e.name or __("anonymous") }}{% if e.mine %} ({{ __("you") }}){% endif %}</span>
-          <span class="tabular-nums text-accent">{{ e.value }}{{ __("pts") }}</span>
+      {{range $i, $e := .Detail.Ranking}}
+        <li class="flex items-center gap-3 rounded-2xl {{if eq $i 0}}bg-lemon-soft{{else}}bg-line-2{{end}} px-4 py-2.5 font-bold">
+          <span class="w-6 text-center">{{if lt $i 3}}{{cycle $i "🥇" "🥈" "🥉"}}{{else}}{{inc $i}}{{end}}</span>
+          <span class="min-w-0 flex-1 truncate">{{or $e.Name (__ "anonymous")}}{{if $e.Mine}} ({{__ "you"}}){{end}}</span>
+          <span class="tabular-nums text-accent">{{$e.Value}}{{__ "pts"}}</span>
         </li>
-      {% endfor %}
+      {{end}}
     </ol>
-  {% endif %}
+  {{end}}
 </section>

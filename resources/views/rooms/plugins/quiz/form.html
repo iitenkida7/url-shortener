@@ -1,19 +1,19 @@
 <label class="block">
-  <span class="label">{{ __("Quiz title") }}</span>
-  <input class="field" name="f[quiz_title]" required maxlength="40" placeholder="{{ __("e.g. The Yui Test") }}">
+  <span class="label">{{__ "Quiz title"}}</span>
+  <input class="field" name="f[quiz_title]" required maxlength="40" placeholder="{{__ "e.g. The Yui Test"}}">
 </label>
-<p class="mt-2 text-xs text-muted">{{ __("3–5 questions. Tap the circle next to the right answer.") }}</p>
-{% for i in range(5) %}
+<p class="mt-2 text-xs text-muted">{{__ "3–5 questions. Tap the circle next to the right answer."}}</p>
+{{range $i := seq 0 4}}
   <fieldset class="mt-4 border-b border-line pb-5">
-    <legend class="px-1 text-xs font-black text-ink-2">Q{{ i + 1 }}{% if i >= 3 %} ({{ __("optional") }}){% endif %}</legend>
-    <input class="field" name="f[q{{ i }}]" maxlength="60" {% if i < 3 %}required{% endif %} placeholder="{{ __("e.g. What's my favorite food?") }}">
+    <legend class="px-1 text-xs font-black text-ink-2">Q{{inc $i}}{{if ge $i 3}} ({{__ "optional"}}){{end}}</legend>
+    <input class="field" name="f[q{{$i}}]" maxlength="60" {{if lt $i 3}}required{{end}} placeholder="{{__ "e.g. What's my favorite food?"}}">
     <div class="mt-2 grid gap-1.5">
-      {% for c in range(4) %}
+      {{range $c := seq 0 3}}
         <label class="flex items-center gap-2">
-          <input class="size-5 shrink-0 accent-[var(--color-good)]" type="radio" name="f[q{{ i }}_answer]" value="{{ c }}" {% if c == 0 %}checked{% endif %} title="{{ __("Right answer") }}">
-          <input class="field py-2 text-[15px]" name="l[q{{ i }}_choices][]" maxlength="30" {% if i < 3 and c < 2 %}required{% endif %} placeholder="{{ __("Choice :n", n=(c + 1)) }}">
+          <input class="size-5 shrink-0 accent-[var(--color-good)]" type="radio" name="f[q{{$i}}_answer]" value="{{$c}}" {{if eq $c 0}}checked{{end}} title="{{__ "Right answer"}}">
+          <input class="field py-2 text-[15px]" name="l[q{{$i}}_choices][]" maxlength="30" {{if and (lt $i 3) (lt $c 2)}}required{{end}} placeholder="{{__ "Choice :n" "n" (inc $c)}}">
         </label>
-      {% endfor %}
+      {{end}}
     </div>
   </fieldset>
-{% endfor %}
+{{end}}

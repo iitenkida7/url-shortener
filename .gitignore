@@ -3,3 +3,11 @@
 /storage/*.sqlite*
 # OG 画像用のフォント（Docker のビルド時に取得する。ローカルは任意で置く）
 /resources/fonts/*.ttf
+
+# Laravel Go
+/storage/*.sqlite
+/storage/logs
+/storage/framework
+/resources/fonts
+.env
+/.claude/

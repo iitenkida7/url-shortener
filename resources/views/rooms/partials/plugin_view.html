@@ -1,0 +1,15 @@
+{{/* The plugin's rooms.plugins.<id>.view for the room page (a template's name can't be computed, so each is written out). */}}
+{{- if eq .Plugin.ID "letter"}}{{template "rooms.plugins.letter.view" .}}
+{{- else if eq .Plugin.ID "affinity"}}{{template "rooms.plugins.affinity.view" .}}
+{{- else if eq .Plugin.ID "voice"}}{{template "rooms.plugins.voice.view" .}}
+{{- else if eq .Plugin.ID "quiz"}}{{template "rooms.plugins.quiz.view" .}}
+{{- else if eq .Plugin.ID "guestbook"}}{{template "rooms.plugins.guestbook.view" .}}
+{{- else if eq .Plugin.ID "poll"}}{{template "rooms.plugins.poll.view" .}}
+{{- else if eq .Plugin.ID "amida"}}{{template "rooms.plugins.amida.view" .}}
+{{- else if eq .Plugin.ID "cracker"}}{{template "rooms.plugins.cracker.view" .}}
+{{- else if eq .Plugin.ID "countdown"}}{{template "rooms.plugins.countdown.view" .}}
+{{- else if eq .Plugin.ID "musicbox"}}{{template "rooms.plugins.musicbox.view" .}}
+{{- else if eq .Plugin.ID "url"}}{{template "rooms.plugins.url.view" .}}
+{{- else if eq .Plugin.ID "lottery"}}{{template "rooms.plugins.lottery.view" .}}
+{{- else if eq .Plugin.ID "omikuji"}}{{template "rooms.plugins.omikuji.view" .}}
+{{- end -}}

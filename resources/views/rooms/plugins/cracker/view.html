@@ -1,25 +1,25 @@
 <section class="card relative overflow-hidden px-5 py-8 text-center sm:px-8">
-  <p class="text-sm font-black text-muted">🎉 {{ __("Congrats to") }}</p>
-  <h2 class="mt-1 bg-linear-to-r from-accent to-lavender bg-clip-text text-[clamp(30px,8vw,46px)] leading-tight font-black text-transparent break-words">{{ data.honoree }}</h2>
-  {% if data.message %}<p class="mx-auto mt-2 max-w-[28em] font-bold whitespace-pre-wrap break-words text-ink-2">{{ data.message }}</p>{% endif %}
+  <p class="text-sm font-black text-muted">🎉 {{__ "Congrats to"}}</p>
+  <h2 class="mt-1 bg-linear-to-r from-accent to-lavender bg-clip-text text-[clamp(30px,8vw,46px)] leading-tight font-black text-transparent break-words">{{.Data.honoree}}</h2>
+  {{if .Data.message}}<p class="mx-auto mt-2 max-w-[28em] font-bold whitespace-pre-wrap break-words text-ink-2">{{.Data.message}}</p>{{end}}
 
-  <p class="mt-6 text-[56px] leading-none font-black tabular-nums" data-total="{{ value_sum }}">{{ value_sum | num }}</p>
-  <p class="text-sm font-bold text-muted">{{ __("congrats sent") }}</p>
+  <p class="mt-6 text-[56px] leading-none font-black tabular-nums" data-total="{{.ValueSum}}">{{num .ValueSum}}</p>
+  <p class="text-sm font-bold text-muted">{{__ "congrats sent"}}</p>
 
-  <button class="relative mx-auto mt-6 grid size-32 place-items-center rounded-full bg-linear-to-br from-accent to-lavender text-6xl shadow-[var(--shadow-puffy)] transition select-none active:scale-90" type="button" data-pop aria-label="{{ __("Pop!") }}">🎉</button>
-  <p class="mt-3 text-xs text-muted">{{ __("Mash it! 50 per tap-burst max.") }}</p>
-  <input class="field mx-auto mt-3 max-w-[260px] text-center" data-pop-name maxlength="20" placeholder="{{ __("Your name for the top 3 (optional)") }}">
+  <button class="relative mx-auto mt-6 grid size-32 place-items-center rounded-full bg-linear-to-br from-accent to-lavender text-6xl shadow-[var(--shadow-puffy)] transition select-none active:scale-90" type="button" data-pop aria-label="{{__ "Pop!"}}">🎉</button>
+  <p class="mt-3 text-xs text-muted">{{__ "Mash it! 50 per tap-burst max."}}</p>
+  <input class="field mx-auto mt-3 max-w-[260px] text-center" data-pop-name maxlength="20" placeholder="{{__ "Your name for the top 3 (optional)"}}">
 
-  {% if entries %}
-    <h3 class="mt-7 mb-2 text-sm font-black text-ink-2">🏆 {{ __("Top celebrators") }}</h3>
+  {{if .Entries}}
+    <h3 class="mt-7 mb-2 text-sm font-black text-ink-2">🏆 {{__ "Top celebrators"}}</h3>
     <ol class="mx-auto grid max-w-[340px] gap-2">
-      {% for e in (entries | sort(attribute="value", reverse=true))[:3] %}
-        <li class="flex justify-between rounded-2xl bg-lemon-soft px-4 py-2 font-bold"><span>{{ ["🥇", "🥈", "🥉"][loop.index0] }} {{ e.name or __("anonymous") }}{% if e.mine %} ({{ __("you") }}){% endif %}</span><span class="tabular-nums">{{ e.value | num }}</span></li>
-      {% endfor %}
+      {{range $i, $e := .Detail.Top}}
+        <li class="flex justify-between rounded-2xl bg-lemon-soft px-4 py-2 font-bold"><span>{{cycle $i "🥇" "🥈" "🥉"}} {{or $e.Name (__ "anonymous")}}{{if $e.Mine}} ({{__ "you"}}){{end}}</span><span class="tabular-nums">{{num $e.Value}}</span></li>
+      {{end}}
     </ol>
-  {% endif %}
+  {{end}}
 </section>
-<script nonce="{{ csp_nonce() }}">
+<script nonce="{{cspNonce}}">
   (() => {
     const button = document.querySelector('[data-pop]');
     const total = document.querySelector('[data-total]');
@@ -27,9 +27,9 @@
     let count = Number(total.dataset.total), pending = 0, timer;
     const flush = () => {
       if (!pending) return;
-      const body = new URLSearchParams({ _token: {{ csrf_token() | tojson }}, 'f[entry_value]': String(Math.min(pending, 50)), 'f[entry_name]': nameInput.value });
+      const body = new URLSearchParams({ _token: {{csrfToken}}, 'f[entry_value]': String(Math.min(pending, 50)), 'f[entry_name]': nameInput.value });
       pending = 0;
-      fetch({{ (path ~ "/entry") | tojson }}, { method: 'POST', body, credentials: 'same-origin', redirect: 'manual' });
+      fetch({{print .Path "/entry"}}, { method: 'POST', body, credentials: 'same-origin', redirect: 'manual' });
     };
     button.addEventListener('click', (event) => {
       count += 1; pending += 1;

@@ -1,10 +1,10 @@
-<span class="label">{{ __("Items (2–10)") }}</span>
+<span class="label">{{__ "Items (2–10)"}}</span>
 <div class="grid gap-1.5">
-  {% for i in range(10) %}
-    <input class="field py-2.5 text-[15px] {{ 'hidden sm:block' if i >= 6 else '' }}" name="l[items][]" maxlength="30" {% if i < 2 %}required{% endif %} placeholder="{{ [__('e.g. Buys everyone ice cream'), __('e.g. Safe!'), __('e.g. Sings first at karaoke')][i] if i < 3 else __('Item :n', n=(i + 1)) }}">
-  {% endfor %}
+  {{range $i := seq 0 9}}
+    <input class="field py-2.5 text-[15px] {{if ge $i 6}}hidden sm:block{{end}}" name="l[items][]" maxlength="30" {{if lt $i 2}}required{{end}} placeholder="{{if eq $i 0}}{{__ "e.g. Buys everyone ice cream"}}{{else if eq $i 1}}{{__ "e.g. Safe!"}}{{else if eq $i 2}}{{__ "e.g. Sings first at karaoke"}}{{else}}{{__ "Item :n" "n" (inc $i)}}{{end}}">
+  {{end}}
 </div>
 <fieldset class="mt-4 grid gap-2">
-  <label class="flex items-start gap-3"><input class="mt-1 size-5 accent-[var(--color-accent)]" type="radio" name="f[mode]" value="each" checked><span><span class="block text-sm font-bold">{{ __("Everyone draws freely") }}</span><span class="block text-xs text-muted">{{ __("Items can come up more than once.") }}</span></span></label>
-  <label class="flex items-start gap-3"><input class="mt-1 size-5 accent-[var(--color-accent)]" type="radio" name="f[mode]" value="deck"><span><span class="block text-sm font-bold">{{ __("While supplies last") }}</span><span class="block text-xs text-muted">{{ __("Each item can be drawn only once. Great for “only one winner”.") }}</span></span></label>
+  <label class="flex items-start gap-3"><input class="mt-1 size-5 accent-[var(--color-accent)]" type="radio" name="f[mode]" value="each" checked><span><span class="block text-sm font-bold">{{__ "Everyone draws freely"}}</span><span class="block text-xs text-muted">{{__ "Items can come up more than once."}}</span></span></label>
+  <label class="flex items-start gap-3"><input class="mt-1 size-5 accent-[var(--color-accent)]" type="radio" name="f[mode]" value="deck"><span><span class="block text-sm font-bold">{{__ "While supplies last"}}</span><span class="block text-xs text-muted">{{__ "Each item can be drawn only once. Great for “only one winner”."}}</span></span></label>
 </fieldset>

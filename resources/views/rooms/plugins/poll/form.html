@@ -1,9 +1,9 @@
 <label class="block">
-  <span class="label">{{ __("Question") }}</span>
-  <input class="field" name="f[question]" required maxlength="60" placeholder="{{ __("e.g. Which lip color for the party?") }}">
+  <span class="label">{{__ "Question"}}</span>
+  <input class="field" name="f[question]" required maxlength="60" placeholder="{{__ "e.g. Which lip color for the party?"}}">
 </label>
 <div class="mt-3 grid gap-2">
-  {% for i in range(4) %}
-    <input class="field" name="l[choices][]" maxlength="30" {% if i < 2 %}required{% endif %} placeholder="{{ __("Choice :n", n=(i + 1)) }}{% if i >= 2 %} ({{ __("optional") }}){% endif %}">
-  {% endfor %}
+  {{range $i := seq 0 3}}
+    <input class="field" name="l[choices][]" maxlength="30" {{if lt $i 2}}required{{end}} placeholder="{{__ "Choice :n" "n" (inc $i)}}{{if ge $i 2}} ({{__ "optional"}}){{end}}">
+  {{end}}
 </div>

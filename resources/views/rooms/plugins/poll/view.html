@@ -1,35 +1,31 @@
-{% set total = counts | sum %}
-{% set show_results = has_entry or is_owner or closed %}
 <section class="card px-5 py-7 sm:px-7">
   <div class="text-center">
     <div class="text-4xl">🗳</div>
-    <h2 class="mt-2 text-[22px] leading-snug font-black text-balance break-words">{{ data.question }}</h2>
-    <p class="mt-1 text-sm text-muted">{{ __(":count votes", count=entry_count) }}{% if closed %} · 🔒 {{ __("Closed") }}{% endif %}</p>
+    <h2 class="mt-2 text-[22px] leading-snug font-black text-balance break-words">{{.Data.question}}</h2>
+    <p class="mt-1 text-sm text-muted">{{__ ":count votes" "count" .EntryCount}}{{if .Closed}} · 🔒 {{__ "Closed"}}{{end}}</p>
   </div>
   <div class="mt-6 grid gap-3">
-    {% for choice in data.choices %}
-      {% set n = counts[loop.index0] if loop.index0 < (counts | length) else 0 %}
-      {% set pct = ((n * 100 / total) | round) if total else 0 %}
-      {% if show_results %}
+    {{range .Detail.Choices}}
+      {{if $.Detail.ShowResults}}
         <div class="relative overflow-hidden rounded-2xl bg-line-2 px-4 py-3">
-          <div class="absolute inset-y-0 left-0 bg-accent-soft" style="width: {{ pct }}%"></div>
-          <div class="relative flex justify-between gap-3 font-bold"><span class="break-words">{{ choice }}{% if my_entry == loop.index0 %} ✓{% endif %}</span><span class="tabular-nums">{{ pct | int }}%</span></div>
+          <div class="absolute inset-y-0 left-0 bg-accent-soft" style="width: {{.Width}}%"></div>
+          <div class="relative flex justify-between gap-3 font-bold"><span class="break-words">{{.Text}}{{if .Mine}} ✓{{end}}</span><span class="tabular-nums">{{.Percent}}%</span></div>
         </div>
-      {% else %}
-        <form method="post" action="{{ path }}/entry">
-          {{ csrf_field() }}
-          <input type="hidden" name="f[entry_value]" value="{{ loop.index0 }}">
-          <button class="btn h-13 w-full justify-start rounded-2xl px-5 text-base" type="submit">{{ choice }}</button>
+      {{else}}
+        <form method="post" action="{{$.Path}}/entry">
+          {{csrfField}}
+          <input type="hidden" name="f[entry_value]" value="{{.Index}}">
+          <button class="btn h-13 w-full justify-start rounded-2xl px-5 text-base" type="submit">{{.Text}}</button>
         </form>
-      {% endif %}
-    {% endfor %}
+      {{end}}
+    {{end}}
   </div>
-  {% if not show_results %}<p class="mt-3 text-center text-xs text-muted">{{ __("Vote to see the results.") }}</p>{% endif %}
-  {% if error("entry") %}<p class="mt-3 text-center text-sm font-bold text-bad" role="alert">{{ error("entry") }}</p>{% endif %}
-  {% if is_owner and not closed %}
-    <form class="mt-6 text-center" method="post" action="{{ path }}/close">
-      {{ csrf_field() }}
-      <button class="btn btn-sm" type="submit">🔒 {{ __("Close the poll") }}</button>
+  {{if not .Detail.ShowResults}}<p class="mt-3 text-center text-xs text-muted">{{__ "Vote to see the results."}}</p>{{end}}
+  {{with error "entry"}}<p class="mt-3 text-center text-sm font-bold text-bad" role="alert">{{.}}</p>{{end}}
+  {{if and .IsOwner (not .Closed)}}
+    <form class="mt-6 text-center" method="post" action="{{.Path}}/close">
+      {{csrfField}}
+      <button class="btn btn-sm" type="submit">🔒 {{__ "Close the poll"}}</button>
     </form>
-  {% endif %}
+  {{end}}
 </section>
