@@ -104,6 +104,23 @@ func viewFuncs(ctx context.Context) template.FuncMap {
 		"add":             func(a, b int) int { return a + b },
 		// cycle picks the i-th of a repeating set of values, such as tints for a grid of cards...
 		"cycle": func(i int, values ...string) string { return values[i%len(values)] },
+		// strftime also takes an RFC 3339 string, as a countdown keeps its time in the room's JSON data...
+		"strftime": func(layout string, t any) string {
+			zone := services.From(ctx).Shortener.Zone()
+			switch t := t.(type) {
+			case time.Time:
+				return format.Strftime(layout, t.In(zone))
+			case *time.Time:
+				if t != nil {
+					return format.Strftime(layout, t.In(zone))
+				}
+			case string:
+				if at, err := time.Parse(time.RFC3339Nano, t); err == nil {
+					return format.Strftime(layout, at.In(zone))
+				}
+			}
+			return ""
+		},
 	}
 }
 

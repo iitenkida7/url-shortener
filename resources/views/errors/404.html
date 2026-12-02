@@ -1,6 +1,6 @@
-{% extends "errors.layout" %}
-{% block title %}{{ __("Page not found — :host", host=host) }}{% endblock %}
-{% block code %}404{% endblock %}
-{% block heading %}{{ __("This short link doesn’t exist") }}{% endblock %}
-{% block body %}{{ __("The URL may be mistyped, or the link doesn’t exist. Codes are case-sensitive.") }}{% endblock %}
-{% block action %}{{ __("Create a short link") }}{% endblock %}
+{{template "errors.layout" .}}
+{{define "title"}}{{__ "Page not found — :host" "host" host}}{{end}}
+{{define "code"}}404{{end}}
+{{define "heading"}}{{__ "This short link doesn’t exist"}}{{end}}
+{{define "body"}}{{__ "The URL may be mistyped, or the link doesn’t exist. Codes are case-sensitive."}}{{end}}
+{{define "action"}}{{__ "Create a short link"}}{{end}}

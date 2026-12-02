@@ -5,10 +5,12 @@ import "app/rooms"
 // Guestbook is a message board: everyone with the link writes one line, until the owner closes it.
 type Guestbook struct{ rooms.Base }
 
-func (Guestbook) ID() string           { return "guestbook" }
-func (Guestbook) Icon() string         { return "🖊" }
-func (Guestbook) Name() string         { return "Message board" }
-func (Guestbook) Tagline() string      { return "Everyone with the link writes one line. Perfect for birthdays." }
+func (Guestbook) ID() string   { return "guestbook" }
+func (Guestbook) Icon() string { return "🖊" }
+func (Guestbook) Name() string { return "Message board" }
+func (Guestbook) Tagline() string {
+	return "Everyone with the link writes one line. Perfect for birthdays."
+}
 func (Guestbook) Action() string       { return "Collect messages" }
 func (Guestbook) AcceptsEntries() bool { return true }
 func (Guestbook) Closable() bool       { return true }

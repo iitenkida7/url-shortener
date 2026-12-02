@@ -16,10 +16,12 @@ const (
 	minQuestions = 3
 )
 
-func (Quiz) ID() string           { return "quiz" }
-func (Quiz) Icon() string         { return "🎯" }
-func (Quiz) Name() string         { return "Quiz" }
-func (Quiz) Tagline() string      { return "“How well do you know me?” 3–5 questions with a score card." }
+func (Quiz) ID() string   { return "quiz" }
+func (Quiz) Icon() string { return "🎯" }
+func (Quiz) Name() string { return "Quiz" }
+func (Quiz) Tagline() string {
+	return "“How well do you know me?” 3–5 questions with a score card."
+}
 func (Quiz) Action() string       { return "Make a quiz about me" }
 func (Quiz) AcceptsEntries() bool { return true }
 func (Quiz) Closable() bool       { return true }

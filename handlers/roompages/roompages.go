@@ -27,9 +27,9 @@ type Page struct {
 	ShortURL string
 	Path     string
 	// State is unclaimed (a bot or over the limit), taken (someone else's empty room), place (your empty room) or placed.
-	State   string
-	Gate    rooms.Gate
-	Plugin  *rooms.Info
+	State  string
+	Gate   rooms.Gate
+	Plugin *rooms.Info
 	rooms.Shown
 	Detail       any
 	Stickers     []string
@@ -150,6 +150,9 @@ func Show(r *web.Request, link *models.Link) *web.Response {
 
 // ShowNew handles a code nobody has opened yet: a person's first visit claims it as an empty room.
 func ShowNew(r *web.Request, code string) *web.Response {
+	if !rooms.ValidCode(code) {
+		return web.Abort(http.StatusNotFound)
+	}
 	visitor := rooms.Visitor(r)
 	ipHash := rooms.IPHash(r)
 

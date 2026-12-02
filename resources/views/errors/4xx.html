@@ -1,5 +1,5 @@
-{% extends "errors.layout" %}
-{% block title %}{{ __("Something went wrong — :host", host=host) }}{% endblock %}
-{% block code %}{{ status }}{% endblock %}
-{% block heading %}{{ __("We couldn’t process the request") }}{% endblock %}
-{% block body %}{{ __("Please check the URL or the page and try again.") }}{% endblock %}
+{{template "errors.layout" .}}
+{{define "title"}}{{__ "Something went wrong — :host" "host" host}}{{end}}
+{{define "code"}}{{.Status}}{{end}}
+{{define "heading"}}{{__ "We couldn’t process the request"}}{{end}}
+{{define "body"}}{{__ "Please check the URL or the page and try again."}}{{end}}

@@ -1,5 +1,5 @@
-{% extends "errors.layout" %}
-{% block title %}{{ __("Error — :host", host=host) }}{% endblock %}
-{% block code %}{{ status }}{% endblock %}
-{% block heading %}{{ __("A temporary error occurred") }}{% endblock %}
-{% block body %}{{ __("Sorry about that. Please try again in a little while.") }}{% endblock %}
+{{template "errors.layout" .}}
+{{define "title"}}{{__ "Error — :host" "host" host}}{{end}}
+{{define "code"}}{{.Status}}{{end}}
+{{define "heading"}}{{__ "A temporary error occurred"}}{{end}}
+{{define "body"}}{{__ "Sorry about that. Please try again in a little while."}}{{end}}

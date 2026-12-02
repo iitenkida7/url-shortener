@@ -1,6 +1,6 @@
 # Laravel for Go Application
 
-This is a full-stack Laravel for Go application with an Inertia + React + TypeScript + Tailwind frontend.
+This is clk.jp, a Laravel for Go application: a URL shortener whose short codes double as "rooms" anyone can claim and fill with a letter, poll, amidakuji and more. Pages are server-rendered views (`html/template`) with htmx and the Tailwind browser build from a CDN — there is no Node build. The UI is English with Japanese from `lang/ja.json` (keys are the English text); the database is SQLite.
 
 ## Project Layout
 
@@ -13,7 +13,10 @@ This is a full-stack Laravel for Go application with an Inertia + React + TypeSc
 - `jobs/` — Queued jobs.
 - `events/` & `listeners/` — Application events and listeners.
 - `database/` — Migrations, seeders, and factories.
-- `resources/js/pages/` — Inertia React page components.
+- `resources/views/` — Server-rendered views; `layouts/app.html` is the layout, `rooms/plugins/<id>/` holds each plugin's form and view.
+- `rooms/` — The room plugin contract (`rooms.go`) and one file per plugin in `rooms/plugins/`.
+- `support/` — Domain helpers: `abuse` (spam and bot defenses), `analytics`, `format`, `maintenance` (ticks).
+- `lang/` — Translations; views call `{{__ "English text" "name" value}}`.
 - `tests/feature/` — Feature and direct component tests using `tests.New(t)`.
 
 ## Commands
@@ -22,9 +25,6 @@ This is a full-stack Laravel for Go application with an Inertia + React + TypeSc
 - Run app commands: `laravel <command>` (e.g. `laravel route:list`, `laravel list`, `laravel migrate`), or `go run . <command>` if the `laravel` CLI is not installed
 - Vet Go: `go vet ./...`
 - Format Go: `gofmt -w .`
-- Typecheck frontend: `npm run types:check`
-- Lint/format frontend: `npm run check` / `npm run check:fix`
-- Build frontend assets: `npm run build` (or `npm run build:ssr` for SSR)
 
 ## Conventions
 
@@ -44,4 +44,3 @@ Load the relevant skill under `.agents/skills/` when working on these areas:
 - `auth-and-authorization` — Session/request authentication, `models.CurrentUser`, `auth.Ability` policies, and permission checks.
 - `queues-and-workflows` — Queued jobs, durable workflows, events, listeners, and scheduled tasks.
 - `testing-laravel-go-apps` — Writing feature tests, database/factory/seeder setup, faking subsystems, and testing jobs and scheduled code directly.
-- `inertia-frontend` — Building Inertia v3 + React + TypeScript pages, forms, shared props, and Vite Plus assets.
