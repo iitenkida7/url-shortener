@@ -7,6 +7,8 @@
 package rooms
 
 import (
+	"context"
+	"strconv"
 	"time"
 
 	"app/lang"
@@ -27,6 +29,11 @@ type Input struct {
 func (in Input) Text(name string) string   { return in.Fields[name] }
 func (in Input) List(name string) []string { return in.Lists[name] }
 
+func (in Input) Number(name string) (int64, bool) {
+	n, err := strconv.ParseInt(in.Fields[name], 10, 64)
+	return n, err == nil
+}
+
 func (in Input) Flag(name string) bool {
 	switch in.Fields[name] {
 	case "1", "on", "true", "yes":
@@ -36,6 +43,7 @@ func (in Input) Flag(name string) bool {
 }
 
 type Ctx struct {
+	Context  context.Context
 	Settings services.Shortener
 	Locale   lang.Locale
 	Now      time.Time
@@ -83,6 +91,12 @@ type Plugin interface {
 	// Accumulates turns a visitor's repeat entries into additions to their first one (party popper taps).
 	Accumulates() bool
 	Entry(data map[string]any, in Input, ctx EntryCtx) (NewEntry, error)
+}
+
+// Presenter is implemented by plugins whose view needs more than the raw data, such as a sorted ranking.
+// What Present returns reaches the plugin's view as .Detail.
+type Presenter interface {
+	Present(shown Shown) any
 }
 
 // Base gives a plugin the common defaults; embed it and override what differs.

@@ -1,12 +1,12 @@
-{# シェアしたときの見え方（LINE や X のリンクカード）。画像は実際に配る /{code}/og.png そのもの。 #}
+{{/* シェアしたときの見え方（LINE や X のリンクカード）。画像は実際に配る /{code}/og.png そのもの。部屋のページのデータを渡す。 */}}
 <figure class="mt-4 text-left">
-  <figcaption class="mb-2 text-xs font-bold text-ink-2">👀 {{ __("This is how it looks when shared") }}</figcaption>
+  <figcaption class="mb-2 text-xs font-bold text-ink-2">👀 {{__ "This is how it looks when shared"}}</figcaption>
   <div class="overflow-hidden rounded-2xl bg-field">
-    <img class="block aspect-[1200/630] w-full bg-line-2" src="{{ path }}/og.png" width="1200" height="630" alt="{{ __("Share preview for clk.jp/:code", code=code) }}" loading="lazy">
+    <img class="block aspect-[1200/630] w-full bg-line-2" src="{{.Path}}/og.png" width="1200" height="630" alt="{{__ "Share preview for clk.jp/:code" "code" .Code}}" loading="lazy">
     <div class="px-4 py-3">
       <p class="text-[11px] text-muted">clk.jp</p>
-      <p class="text-sm leading-snug font-bold break-words">clk.jp/{{ code }}{% if plugin %} — {{ __(plugin.name) }}{% endif %}</p>
-      <p class="mt-0.5 text-xs leading-snug text-ink-2">{{ __("Someone left something here. Only people with the link can see it.") }}</p>
+      <p class="text-sm leading-snug font-bold break-words">clk.jp/{{.Code}}{{if .Plugin}} — {{__ .Plugin.Name}}{{end}}</p>
+      <p class="mt-0.5 text-xs leading-snug text-ink-2">{{__ "Someone left something here. Only people with the link can see it."}}</p>
     </div>
   </div>
 </figure>

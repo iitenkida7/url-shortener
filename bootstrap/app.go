@@ -101,6 +101,9 @@ func viewFuncs(ctx context.Context) template.FuncMap {
 		// tilt gives each sticker in a grid a slightly different angle...
 		"tilt":            func(i, cycle int) int { return []int{-6, 5, -3, 6, -5, 4, -4, 3}[i%cycle] },
 		"codeStatusClass": codeStatusClass,
+		"add":             func(a, b int) int { return a + b },
+		// cycle picks the i-th of a repeating set of values, such as tints for a grid of cards...
+		"cycle": func(i int, values ...string) string { return values[i%len(values)] },
 	}
 }
 

@@ -1,20 +1,20 @@
 <label class="block">
-  <span class="label">{{ __("What should it say?") }}</span>
-  <textarea class="field min-h-28 resize-y" name="f[voice_text]" required maxlength="200" placeholder="{{ __("Happy birthday!! Love you forever 🎂") }}" data-voice-text></textarea>
+  <span class="label">{{__ "What should it say?"}}</span>
+  <textarea class="field min-h-28 resize-y" name="f[voice_text]" required maxlength="200" placeholder="{{__ "Happy birthday!! Love you forever 🎂"}}" data-voice-text></textarea>
 </label>
 <fieldset class="mt-4">
-  <legend class="label">{{ __("Voice") }}</legend>
+  <legend class="label">{{__ "Voice"}}</legend>
   <div class="grid grid-cols-3 gap-2">
-    {% for v, name, pitch, rate in [["normal", "Normal", 1.0, 1.0], ["cute", "Cute", 1.8, 1.1], ["low", "Deep", 0.4, 0.9], ["robot", "Robot", 0.1, 0.8], ["fast", "Rapid-fire", 1.2, 1.9], ["sleepy", "Sleepy", 0.8, 0.6]] %}
+    {{range $i, $v := list (list "normal" "Normal" "1.0" "1.0") (list "cute" "Cute" "1.8" "1.1") (list "low" "Deep" "0.4" "0.9") (list "robot" "Robot" "0.1" "0.8") (list "fast" "Rapid-fire" "1.2" "1.9") (list "sleepy" "Sleepy" "0.8" "0.6")}}
       <label class="cursor-pointer">
-        <input class="peer sr-only" type="radio" name="f[voice]" value="{{ v }}" data-pitch="{{ pitch }}" data-rate="{{ rate }}" {% if loop.first %}checked{% endif %}>
-        <span class="block rounded-2xl border-2 border-line bg-surface px-2 py-2.5 text-center text-sm font-bold transition peer-checked:border-accent peer-checked:bg-accent-soft">{{ __(name) }}</span>
+        <input class="peer sr-only" type="radio" name="f[voice]" value="{{index $v 0}}" data-pitch="{{index $v 2}}" data-rate="{{index $v 3}}" {{if eq $i 0}}checked{{end}}>
+        <span class="block rounded-2xl border-2 border-line bg-surface px-2 py-2.5 text-center text-sm font-bold transition peer-checked:border-accent peer-checked:bg-accent-soft">{{__ (index $v 1)}}</span>
       </label>
-    {% endfor %}
+    {{end}}
   </div>
 </fieldset>
-<button class="btn btn-sm mt-3" type="button" data-voice-preview>🔊 {{ __("Preview") }}</button>
-<script nonce="{{ csp_nonce() }}">
+<button class="btn btn-sm mt-3" type="button" data-voice-preview>🔊 {{__ "Preview"}}</button>
+<script nonce="{{cspNonce}}">
   (() => {
     const button = document.currentScript.previousElementSibling;
     const form = button.closest('form');

@@ -1,0 +1,15 @@
+{{/* The plugin's rooms.plugins.<id>.form for .P (a template's name can't be computed, so each is written out). */}}
+{{- if eq .P.ID "letter"}}{{template "rooms.plugins.letter.form" .}}
+{{- else if eq .P.ID "affinity"}}{{template "rooms.plugins.affinity.form" .}}
+{{- else if eq .P.ID "voice"}}{{template "rooms.plugins.voice.form" .}}
+{{- else if eq .P.ID "quiz"}}{{template "rooms.plugins.quiz.form" .}}
+{{- else if eq .P.ID "guestbook"}}{{template "rooms.plugins.guestbook.form" .}}
+{{- else if eq .P.ID "poll"}}{{template "rooms.plugins.poll.form" .}}
+{{- else if eq .P.ID "amida"}}{{template "rooms.plugins.amida.form" .}}
+{{- else if eq .P.ID "cracker"}}{{template "rooms.plugins.cracker.form" .}}
+{{- else if eq .P.ID "countdown"}}{{template "rooms.plugins.countdown.form" .}}
+{{- else if eq .P.ID "musicbox"}}{{template "rooms.plugins.musicbox.form" .}}
+{{- else if eq .P.ID "url"}}{{template "rooms.plugins.url.form" .}}
+{{- else if eq .P.ID "lottery"}}{{template "rooms.plugins.lottery.form" .}}
+{{- else if eq .P.ID "omikuji"}}{{template "rooms.plugins.omikuji.form" .}}
+{{- end -}}
