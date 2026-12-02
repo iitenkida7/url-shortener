@@ -7,7 +7,7 @@
 //! 横線（はしご）は置いたときにランダムに決めて `data.rungs` に保存する。みんな同じはしごを見る。
 //! 結果はサーバーがたどって決め、書き込みの `body` に行き先の番号を残す。
 
-use rand::Rng;
+use rand::{Rng, RngExt};
 use serde_json::{Value, json};
 
 use crate::rooms::{Ctx, EntryCtx, Input, NewEntry, Placed, Plugin};
@@ -29,7 +29,7 @@ pub fn ladder(lines: usize, rng: &mut impl Rng) -> Vec<[usize; 2]> {
     for row in 0..ROWS {
         let mut col = 0;
         while col + 1 < lines {
-            if rng.gen_bool(0.45) {
+            if rng.random_bool(0.45) {
                 rungs.push([row, col]);
                 col += 2;
             } else {
@@ -111,7 +111,7 @@ impl Plugin for Amida {
             return Err("Each result can be up to 20 characters.");
         }
         let free = input.text("mode").as_deref() == Some("free");
-        let rungs = ladder(goals.len(), &mut rand::thread_rng());
+        let rungs = ladder(goals.len(), &mut rand::rng());
         Ok(Placed::data(json!({
             "title": title,
             "goals": goals,

@@ -1,6 +1,6 @@
 use laravel::model::model;
 use laravel::time::Timestamp;
-use rand::Rng;
+use rand::RngExt;
 
 use crate::config::Shortener;
 
@@ -52,9 +52,9 @@ impl Link {
     pub async fn generate_code() -> laravel::Result<String> {
         for length in [6, 6, 6, 7, 7, 8] {
             let code: String = {
-                let mut rng = rand::thread_rng();
+                let mut rng = rand::rng();
                 (0..length)
-                    .map(|_| CODE_CHARS[rng.gen_range(0..CODE_CHARS.len())] as char)
+                    .map(|_| CODE_CHARS[rng.random_range(0..CODE_CHARS.len())] as char)
                     .collect()
             };
             if !RESERVED.contains(&code.to_ascii_lowercase().as_str())

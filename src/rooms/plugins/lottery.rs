@@ -1,7 +1,6 @@
 //! （引退：あみだくじに統合。置いてある部屋のためだけに残す）
 //! 🎲 くじ引き：罰ゲーム・席替え・誰がおごる。1 人 1 回。「なくなり次第終了」モードでは引いた項目が減る。
 
-use rand::Rng;
 use serde_json::{Value, json};
 
 use crate::rooms::{Ctx, EntryCtx, Input, NewEntry, Placed, Plugin};
@@ -60,7 +59,7 @@ impl Plugin for Lottery {
         if left.is_empty() {
             return Err("Everything has been drawn!");
         }
-        let pick = left[rand::thread_rng().gen_range(0..left.len())] as i64;
+        let pick = left[rand::random_range(0..left.len())] as i64;
         let name = check_text(input.text("entry_name").as_deref(), MAX_NAME_CHARS, false)?;
         Ok(NewEntry {
             name,
