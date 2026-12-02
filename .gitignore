@@ -10,3 +10,4 @@
 /storage/framework
 /resources/fonts
 .env
+/.claude/
