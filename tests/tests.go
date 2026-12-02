@@ -12,6 +12,9 @@ func New(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
 	with = append([]laraveltest.Option{
 		laraveltest.Env(map[string]string{
 			"APP_ENV":              "testing",
+			"APP_URL":              "http://localhost",
+			"DATABASE_URL":         "sqlite:storage/testing.sqlite",
+			"DISPLAY_TIMEZONE":     "Asia/Tokyo",
 			"APP_DEBUG":            "true",
 			"BCRYPT_ROUNDS":        "4",
 			"BROADCAST_CONNECTION": "discard",
