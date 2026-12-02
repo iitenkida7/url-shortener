@@ -1,6 +1,6 @@
-{% extends "errors.layout" %}
-{% block title %}{{ __("This link has been disabled — :host", host=host) }}{% endblock %}
-{% block code %}410{% endblock %}
-{% block heading %}{{ __("This link has been disabled") }}{% endblock %}
-{% block body %}{{ __("This short link was disabled because it was used in a way that breaks our usage notes.") }}{% endblock %}
-{% block action %}{{ __("Go to :host", host=host) }}{% endblock %}
+{{template "errors.layout" .}}
+{{define "title"}}{{__ "This link has been disabled — :host" "host" host}}{{end}}
+{{define "code"}}410{{end}}
+{{define "heading"}}{{__ "This link has been disabled"}}{{end}}
+{{define "body"}}{{__ "This short link was disabled because it was used in a way that breaks our usage notes."}}{{end}}
+{{define "action"}}{{__ "Go to :host" "host" host}}{{end}}

@@ -1,5 +1,5 @@
-{% extends "errors.layout" %}
-{% block title %}{{ __("Page expired — :host", host=host) }}{% endblock %}
-{% block code %}419{% endblock %}
-{% block heading %}{{ __("This page has expired") }}{% endblock %}
-{% block body %}{{ __("The page was open for a while, so we couldn’t accept the submission. Please reload the page and try again.") }}{% endblock %}
+{{template "errors.layout" .}}
+{{define "title"}}{{__ "Page expired — :host" "host" host}}{{end}}
+{{define "code"}}419{{end}}
+{{define "heading"}}{{__ "This page has expired"}}{{end}}
+{{define "body"}}{{__ "The page was open for a while, so we couldn’t accept the submission. Please reload the page and try again."}}{{end}}
