@@ -15,6 +15,7 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
@@ -72,6 +73,15 @@ jobs:
             echo "::add-mask::$KEY"
             flyctl secrets set APP_KEY="$KEY" --app "$APP" --stage
           fi
+
+      # 念のためデプロイ前にデータ（SQLite のボリューム）のスナップショットを取る。
+      - name: Snapshot data volume
+        if: steps.token.outputs.ok == 'true'
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          VOLUME=$(flyctl volumes list --app clk-jp --json | jq -r '.[] | select(.name == "clk_data") | .id' | head -1)
+          if [ -n "$VOLUME" ]; then flyctl volumes snapshots create "$VOLUME" || echo "::warning::snapshot failed"; fi
 
       - name: Deploy to Fly.io
         if: steps.token.outputs.ok == 'true'

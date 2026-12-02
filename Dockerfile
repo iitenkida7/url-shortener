@@ -1,37 +1,27 @@
 # syntax=docker/dockerfile:1
 
 # ---- build ----
-FROM rust:1.100-trixie AS build
-WORKDIR /app
+FROM golang:1.27-trixie AS build
+WORKDIR /src
 
-# 依存だけ先にビルドしてキャッシュする（空の lib / main でビルド）。
-COPY Cargo.toml Cargo.lock ./
-RUN mkdir src \
- && echo "fn main() {}" > src/main.rs \
- && touch src/lib.rs \
- && cargo build --release --locked \
- && rm -rf src
+COPY go.mod go.sum ./
+RUN go mod download
 
-COPY src ./src
-COPY database ./database
-COPY resources ./resources
-COPY lang ./lang
-# COPY したファイルの更新時刻はダミーより古いことがあり、そのままだと再ビルドされない。
-RUN touch src/main.rs src/lib.rs \
- && cargo build --release --locked \
- && ./target/release/clk list > /dev/null
+COPY . .
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/app . \
+ && /out/app list > /dev/null
 
 # ---- runtime ----
 FROM debian:trixie-slim
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates tzdata sqlite3 fonts-noto-color-emoji curl \
+ && apt-get install -y --no-install-recommends ca-certificates tzdata sqlite3 curl \
  && rm -rf /var/lib/apt/lists/* \
  && useradd --system --uid 10001 --home /app app \
- && mkdir -p /data && chown app /data
+ && mkdir -p /data /app/storage/app /app/storage/logs /app/public \
+ && chown -R app /data /app/storage
 
 WORKDIR /app
-COPY --from=build /app/target/release/clk /app/clk
-COPY resources ./resources
+COPY --from=build /out/app /app/app
 # OG 画像用の丸ゴシック（SIL OFL）。リポジトリには入れず、ビルド時に取得する。
 RUN mkdir -p resources/fonts \
  && curl -fsSL -o resources/fonts/ZenMaruGothic-Black.ttf \
@@ -43,11 +33,12 @@ ENV APP_ENV=production \
     APP_BASE_PATH=/app \
     SERVER_HOST=0.0.0.0 \
     SERVER_PORT=8080 \
-    DATABASE_URL=sqlite:///data/clk.sqlite?mode=rwc \
+    DATABASE_URL=sqlite:///data/clk.sqlite \
+    SESSION_DRIVER=database \
+    CACHE_STORE=database \
     DISPLAY_TIMEZONE=Asia/Tokyo \
     LOG_CHANNEL=stderr
 
 USER app
 EXPOSE 8080
 ENTRYPOINT ["/app/docker-entrypoint.sh"]
-CMD ["serve"]
