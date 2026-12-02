@@ -1,173 +1,178 @@
-{% extends "layouts.app" %}
+{{template "layouts.app" .}}
 
-{% block title %}{{ __("Analytics for :url — :host", url=(link.short_url | replace("https://", "") | replace("http://", "")), host=host) }}{% endblock %}
-{% block description %}{{ __("Public analytics for a short link to :host: clicks, referrers, devices and more.", host=link.host) }}{% endblock %}
-{% block meta %}<meta name="robots" content="noindex">{% endblock %}
+{{define "title"}}{{__ "Analytics for :url — :host" "url" (withoutScheme (shortURL .Link.Code)) "host" host}}{{end}}
+{{define "description"}}{{__ "Public analytics for a short link to :host: clicks, referrers, devices and more." "host" .Link.Host}}{{end}}
+{{define "meta"}}<meta name="robots" content="noindex">{{end}}
 
-{% macro panel_title(title, note="") %}
-  <h2 class="mb-3.5 flex items-baseline justify-between gap-3 text-sm font-bold">{{ title }}{% if note %}<small class="text-xs font-medium text-muted">{{ note }}</small>{% endif %}</h2>
-{% endmacro %}
+{{/* dict "Title" … "Note" … */}}
+{{define "panel_title"}}
+  <h2 class="mb-3.5 flex items-baseline justify-between gap-3 text-sm font-bold">{{.Title}}{{with .Note}}<small class="text-xs font-medium text-muted">{{.}}</small>{{end}}</h2>
+{{end}}
 
-{% macro breakdown(title, items, empty) %}
+{{/* dict "Title" … "Items" … "Empty" … */}}
+{{define "breakdown"}}
   <section class="card min-w-0 px-[22px] pt-5 pb-[22px]">
-    {{ panel_title(title) }}
-    {% if items %}
+    {{template "panel_title" (dict "Title" .Title "Note" "")}}
+    {{if .Items}}
       <ul class="grid gap-3">
-        {% for item in items %}
+        {{range .Items}}
           <li>
             <div class="mb-1.5 flex justify-between gap-3 text-[13.5px]">
-              <span class="truncate text-ink-2" title="{{ item.name }}">{{ item.name }}</span>
-              <span class="inline-flex gap-2 whitespace-nowrap tabular-nums"><b>{{ item.count | num }}</b><span class="min-w-[3.2em] text-right text-muted">{{ item.share }}%</span></span>
+              <span class="truncate text-ink-2" title="{{.Name}}">{{.Name}}</span>
+              <span class="inline-flex gap-2 whitespace-nowrap tabular-nums"><b>{{num .Count}}</b><span class="min-w-[3.2em] text-right text-muted">{{.Share}}%</span></span>
             </div>
             <div class="h-2 overflow-hidden rounded-full bg-line-2">
-              <i class="block h-full rounded-full bg-linear-to-r from-accent to-[color-mix(in_srgb,var(--color-accent)_70%,var(--color-warm))]" style="width: {{ [item.pct, 2] | max }}%"></i>
+              <i class="block h-full rounded-full bg-linear-to-r from-accent to-[color-mix(in_srgb,var(--color-accent)_70%,var(--color-warm))]" style="width: {{.Width}}%"></i>
             </div>
           </li>
-        {% endfor %}
+        {{end}}
       </ul>
-    {% else %}
-      <p class="text-[13px] text-muted">{{ empty }}</p>
-    {% endif %}
+    {{else}}
+      <p class="text-[13px] text-muted">{{.Empty}}</p>
+    {{end}}
   </section>
-{% endmacro %}
+{{end}}
 
-{% macro kpi(label, value, sub, color="bg-accent") %}
+{{/* dict "Label" … "Value" … "Sub" … "Color" … */}}
+{{define "kpi"}}
   <div class="card px-4 py-3.5 sm:px-5 sm:py-[18px]">
-    <div class="flex items-center gap-1.5 text-[12.5px] font-semibold text-muted"><i class="inline-block size-2 rounded-[3px] {{ color }}"></i>{{ label }}</div>
-    <div class="mt-1 text-[clamp(26px,4vw,36px)] leading-tight font-black tracking-[-.03em] tabular-nums">{{ value }}</div>
-    <div class="mt-0.5 text-xs text-muted">{{ sub }}</div>
+    <div class="flex items-center gap-1.5 text-[12.5px] font-semibold text-muted"><i class="inline-block size-2 rounded-[3px] {{.Color}}"></i>{{.Label}}</div>
+    <div class="mt-1 text-[clamp(26px,4vw,36px)] leading-tight font-black tracking-[-.03em] tabular-nums">{{.Value}}</div>
+    <div class="mt-0.5 text-xs text-muted">{{.Sub}}</div>
   </div>
-{% endmacro %}
+{{end}}
 
-{% block content %}
+{{define "content"}}
+{{$short := shortURL .Link.Code}}
+{{$report := .Report}}
 <div class="wrap">
   <div class="grid items-end gap-6 pt-7 pb-2 md:grid-cols-[1fr_auto]">
     <div class="min-w-0">
       <span class="pill mb-3">
         <svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7"/></svg>
-        {{ __("Public analytics") }}
+        {{__ "Public analytics"}}
       </span>
       <a class="mono block font-mono text-[clamp(26px,5vw,42px)] leading-[1.15] font-extrabold tracking-tight break-all text-ink no-underline"
-         href="{{ link.short_url }}" target="_blank" rel="noopener">{{ link.short_url | replace("https://", "") | replace("http://", "") }}<span class="text-warm">+</span></a>
+         href="{{$short}}" target="_blank" rel="noopener">{{withoutScheme $short}}<span class="text-warm">+</span></a>
       <div class="mt-2.5 flex min-w-0 items-center gap-2.5 text-sm text-muted">
-        <span class="grid size-[22px] flex-none place-items-center rounded-md bg-accent-soft text-xs font-extrabold text-accent" aria-hidden="true">{{ link.host | replace("www.", "") | first | upper }}</span>
+        <span class="grid size-[22px] flex-none place-items-center rounded-md bg-accent-soft text-xs font-extrabold text-accent" aria-hidden="true">{{.HostInitial}}</span>
         <span>→</span>
-        <a class="truncate text-ink-2 no-underline hover:underline" href="{{ link.url }}" target="_blank" rel="noopener nofollow" title="{{ link.url }}">{{ link.url }}</a>
+        <a class="truncate text-ink-2 no-underline hover:underline" href="{{.Link.URL}}" target="_blank" rel="noopener nofollow" title="{{.Link.URL}}">{{.Link.URL}}</a>
       </div>
-      <div class="mt-1.5 text-[13px] text-muted">{{ __("Created :date", date=(link.created_at | date(__("%b %-d, %Y %H:%M"), tz=tz))) }}</div>
+      <div class="mt-1.5 text-[13px] text-muted">{{__ "Created :date" "date" (strftime (__ "%b %-d, %Y %H:%M") .Link.CreatedAt)}}</div>
     </div>
     <div class="flex flex-wrap gap-2 md:justify-end">
-      <button class="btn btn-primary btn-sm" type="button" data-copy="{{ link.short_url }}">
+      <button class="btn btn-primary btn-sm" type="button" data-copy="{{$short}}">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg>
-        <span data-label>{{ __("Copy short link") }}</span>
+        <span data-label>{{__ "Copy short link"}}</span>
       </button>
-      <button class="btn btn-sm" type="button" data-copy="{{ link.stats_url }}"><span data-label>{{ __("Share this page") }}</span></button>
+      <button class="btn btn-sm" type="button" data-copy="{{statsURL .Link.Code}}"><span data-label>{{__ "Share this page"}}</span></button>
     </div>
   </div>
 
   <div class="mt-6 grid grid-cols-2 gap-3.5 lg:grid-cols-4">
-    {{ kpi(__("Total clicks"), report.total | num, __("Last click :ago", ago=(report.last_click | ago)) if report.last_click else __("None yet")) }}
-    {{ kpi(__("Unique visitors"), report.unique | num, __("Repeat visits excluded"), "bg-warm") }}
-    {{ kpi(__("Last 7 days"), report.last_7_days | num, __(":count today", count=(report.today | num)), "bg-good") }}
-    {{ kpi(__("Peak day"), report.peak_count | num, report.peak_day or "—", "bg-muted") }}
+    {{template "kpi" (dict "Label" (__ "Total clicks") "Value" (num $report.Total) "Sub" (or (and (not $report.LastClick.IsZero) (__ "Last click :ago" "ago" (ago $report.LastClick))) (__ "None yet")) "Color" "bg-accent")}}
+    {{template "kpi" (dict "Label" (__ "Unique visitors") "Value" (num $report.Unique) "Sub" (__ "Repeat visits excluded") "Color" "bg-warm")}}
+    {{template "kpi" (dict "Label" (__ "Last 7 days") "Value" (num $report.Last7Days) "Sub" (__ ":count today" "count" (num $report.Today)) "Color" "bg-good")}}
+    {{template "kpi" (dict "Label" (__ "Peak day") "Value" (num $report.PeakCount) "Sub" (or $report.PeakDay "—") "Color" "bg-muted")}}
   </div>
 
-  {% if report.total == 0 %}
+  {{if eq $report.Total 0}}
     <section class="card mt-3.5 px-6 py-10 text-center">
       <div class="mx-auto grid size-14 place-items-center rounded-2xl bg-accent-soft text-accent">
         <svg class="size-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
       </div>
-      <h2 class="mt-3 mb-1.5 text-xl font-bold tracking-tight">{{ __("No clicks yet") }}</h2>
-      <p class="mx-auto mb-[18px] max-w-[30em] text-ink-2">{{ __("Share your short link and you’ll see daily trends, referrers and devices here.") }}</p>
-      <button class="btn btn-primary" type="button" data-copy="{{ link.short_url }}"><span data-label>{{ __("Copy short link") }}</span></button>
+      <h2 class="mt-3 mb-1.5 text-xl font-bold tracking-tight">{{__ "No clicks yet"}}</h2>
+      <p class="mx-auto mb-[18px] max-w-[30em] text-ink-2">{{__ "Share your short link and you’ll see daily trends, referrers and devices here."}}</p>
+      <button class="btn btn-primary" type="button" data-copy="{{$short}}"><span data-label>{{__ "Copy short link"}}</span></button>
     </section>
-  {% else %}
-    {% set top = (report.daily | map(attribute="count") | max) or 1 %}
+  {{else}}
+    {{$top := $report.Top}}
     <section class="card mt-3.5 px-[22px] pt-5 pb-[22px]">
-      {{ panel_title(__("Daily clicks"), __("Last :days days · :tz", days=days, tz=tz)) }}
+      {{template "panel_title" (dict "Title" (__ "Daily clicks") "Note" (__ "Last :days days · :tz" "days" .Days "tz" .Timezone))}}
       <div class="mt-3.5 grid h-[200px] grid-cols-[28px_1fr] sm:h-[240px] sm:grid-cols-[34px_1fr]">
         <div class="relative text-[11px] text-muted tabular-nums">
-          <span class="absolute right-2 top-0 -translate-y-1/2">{{ top }}</span>
-          {% if top > 1 %}<span class="absolute right-2 top-1/2 -translate-y-1/2">{{ (top + 1) // 2 }}</span>{% endif %}
+          <span class="absolute right-2 top-0 -translate-y-1/2">{{$top}}</span>
+          {{if gt $top 1}}<span class="absolute right-2 top-1/2 -translate-y-1/2">{{$report.HalfTop}}</span>{{end}}
           <span class="absolute right-2 top-full -translate-y-1/2">0</span>
         </div>
         <div class="relative border-b border-line">
           <div class="absolute inset-x-0 top-0 border-t border-line"></div>
           <div class="absolute inset-x-0 top-1/2 border-t border-line"></div>
           <div class="absolute inset-0 flex items-end gap-0.5 px-0.5 sm:gap-[3px]">
-            {% for bar in report.daily %}
-              <div class="col{% if bar.count == 0 %} zero{% endif %}{% if loop.last %} today{% endif %}" data-tip="{{ __(":hint · :count clicks", hint=bar.hint, count=bar.count) }}">
-                <i style="height: {{ bar.pct }}%"></i>
+            {{range $report.Daily}}
+              <div class="col{{if eq .Count 0}} zero{{end}}{{if .Today}} today{{end}}" data-tip="{{__ ":hint · :count clicks" "hint" .Hint "count" .Count}}">
+                <i style="height: {{.Pct}}%"></i>
               </div>
-            {% endfor %}
+            {{end}}
           </div>
         </div>
       </div>
       <div class="mt-1.5 grid grid-cols-[28px_1fr] text-[11px] text-muted sm:grid-cols-[34px_1fr]">
         <span></span>
         <div class="flex gap-0.5 px-0.5 sm:gap-[3px]">
-          {% for bar in report.daily %}
-            <span class="flex-1 text-center whitespace-nowrap {{ '' if loop.first or loop.last else 'invisible sm:visible' }}">{% if loop.index0 % 5 == 0 or loop.last %}{{ __("Today") if loop.last else bar.label }}{% endif %}</span>
-          {% endfor %}
+          {{range $report.Daily}}
+            <span class="flex-1 text-center whitespace-nowrap {{if not .Edge}}invisible sm:visible{{end}}">{{.Tick}}</span>
+          {{end}}
         </div>
       </div>
     </section>
 
     <div class="mt-3.5 grid gap-3.5 md:grid-cols-[1.15fr_1fr]">
       <section class="card min-w-0 px-[22px] pt-5 pb-[22px]">
-        {{ panel_title(__("Hour of day"), tz) }}
+        {{template "panel_title" (dict "Title" (__ "Hour of day") "Note" .Timezone)}}
         <div class="flex h-[130px] items-end gap-[3px] border-b border-line">
-          {% for bar in report.hours %}
-            <div class="col{% if bar.count == 0 %} zero{% endif %}" data-tip="{{ bar.hint }} · {{ bar.count }}"><i style="height: {{ bar.pct }}%"></i></div>
-          {% endfor %}
+          {{range $report.Hours}}
+            <div class="col{{if eq .Count 0}} zero{{end}}" data-tip="{{.Hint}} · {{.Count}}"><i style="height: {{.Pct}}%"></i></div>
+          {{end}}
         </div>
-        <div class="mt-1.5 flex justify-between text-[11px] text-muted">{% for h in [0, 6, 12, 18, 23] %}<span class="tabular-nums">{{ h }}</span>{% endfor %}</div>
+        <div class="mt-1.5 flex justify-between text-[11px] text-muted">{{range list 0 6 12 18 23}}<span class="tabular-nums">{{.}}</span>{{end}}</div>
       </section>
 
       <section class="card min-w-0 px-[22px] pt-5 pb-[22px]">
-        {{ panel_title(__("Devices")) }}
-        {% set swatches = ["bg-accent", "bg-warm", "bg-good", "bg-muted"] %}
+        {{template "panel_title" (dict "Title" (__ "Devices") "Note" "")}}
+        {{$swatches := list "bg-accent" "bg-warm" "bg-good" "bg-muted"}}
         <div class="mt-1 mb-4 flex h-3.5 overflow-hidden rounded-full bg-line-2">
-          {% for item in report.devices %}<i class="block h-full {{ swatches[loop.index0] }}" style="width: {{ item.share }}%" title="{{ item.name }} {{ item.share }}%"></i>{% endfor %}
+          {{range $i, $item := $report.Devices}}<i class="block h-full {{index $swatches $i}}" style="width: {{$item.Share}}%" title="{{$item.Name}} {{$item.Share}}%"></i>{{end}}
         </div>
         <ul class="grid gap-2.5">
-          {% for item in report.devices %}
+          {{range $i, $item := $report.Devices}}
             <li class="grid grid-cols-[12px_1fr_auto_auto] items-center gap-2.5 text-[13.5px]">
-              <span class="size-3 rounded {{ swatches[loop.index0] }}"></span><span>{{ item.name }}</span>
-              <b class="tabular-nums">{{ item.count | num }}</b><span class="min-w-[3.2em] text-right text-muted tabular-nums">{{ item.share }}%</span>
+              <span class="size-3 rounded {{index $swatches $i}}"></span><span>{{$item.Name}}</span>
+              <b class="tabular-nums">{{num $item.Count}}</b><span class="min-w-[3.2em] text-right text-muted tabular-nums">{{$item.Share}}%</span>
             </li>
-          {% endfor %}
+          {{end}}
         </ul>
       </section>
     </div>
 
     <div class="mt-3.5 grid gap-3.5 md:grid-cols-[1.15fr_1fr]">
-      {{ breakdown(__("Referrers"), report.referrers, __("No data yet")) }}
-      {{ breakdown(__("Browsers / apps"), report.browsers, __("No data yet")) }}
+      {{template "breakdown" (dict "Title" (__ "Referrers") "Items" $report.Referrers "Empty" (__ "No data yet"))}}
+      {{template "breakdown" (dict "Title" (__ "Browsers / apps") "Items" $report.Browsers "Empty" (__ "No data yet"))}}
     </div>
     <div class="mt-3.5 grid gap-3.5 md:grid-cols-3">
-      {{ breakdown(__("OS"), report.os, __("No data yet")) }}
-      {{ breakdown(__("Languages"), report.languages, __("No data yet")) }}
-      {% if report.countries and not (report.countries | length == 1 and report.countries[0].name == __("Unknown")) %}
-        {{ breakdown(__("Countries"), report.countries, __("No data yet")) }}
-      {% else %}
+      {{template "breakdown" (dict "Title" (__ "OS") "Items" $report.OS "Empty" (__ "No data yet"))}}
+      {{template "breakdown" (dict "Title" (__ "Languages") "Items" $report.Languages "Empty" (__ "No data yet"))}}
+      {{if .ShowCountries}}
+        {{template "breakdown" (dict "Title" (__ "Countries") "Items" $report.Countries "Empty" (__ "No data yet"))}}
+      {{else}}
         <section class="card min-w-0 px-[22px] pt-5 pb-[22px]">
-          {{ panel_title(__("QR code")) }}
+          {{template "panel_title" (dict "Title" (__ "QR code") "Note" "")}}
           <div class="grid grid-cols-[auto_1fr] items-center gap-5">
-            <img class="size-28 rounded-[10px] border border-line bg-white p-[5px]" src="/{{ link.code }}/qr.svg" alt="{{ __("QR code for :url", url=link.short_url) }}" width="112" height="112" loading="lazy">
+            <img class="size-28 rounded-[10px] border border-line bg-white p-[5px]" src="/{{.Link.Code}}/qr.svg" alt="{{__ "QR code for :url" "url" $short}}" width="112" height="112" loading="lazy">
             <div>
-              <p class="mb-3 text-[13.5px] text-ink-2">{{ __("For print and slides. Scans are counted here too.") }}</p>
-              <a class="btn btn-sm" href="/{{ link.code }}/qr.svg" download="{{ link.code }}-qr.svg">{{ __("Save as SVG") }}</a>
+              <p class="mb-3 text-[13.5px] text-ink-2">{{__ "For print and slides. Scans are counted here too."}}</p>
+              <a class="btn btn-sm" href="/{{.Link.Code}}/qr.svg" download="{{.Link.Code}}-qr.svg">{{__ "Save as SVG"}}</a>
             </div>
           </div>
         </section>
-      {% endif %}
+      {{end}}
     </div>
-  {% endif %}
+  {{end}}
 
   <p class="mt-[18px] text-[12.5px] text-muted">
-    {{ __("Only clicks by people are counted — bots and link previews (:bots) and rapid repeat clicks are excluded. IP addresses are not stored.", bots=(report.bots | num)) }}
-    {{ __("Anyone who knows the short link can view this page.") }}
+    {{__ "Only clicks by people are counted — bots and link previews (:bots) and rapid repeat clicks are excluded. IP addresses are not stored." "bots" (num $report.Bots)}}
+    {{__ "Anyone who knows the short link can view this page."}}
   </p>
 </div>
-{% endblock %}
+{{end}}
