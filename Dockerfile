@@ -9,7 +9,7 @@ RUN go mod download
 
 COPY . .
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/app . \
- && /out/app list > /dev/null
+ && env -u OTEL_EXPORTER_OTLP_TRACES_ENDPOINT OTEL_SDK_DISABLED=true /out/app list > /dev/null
 
 # ---- runtime ----
 FROM debian:trixie-slim
