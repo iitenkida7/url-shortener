@@ -3,8 +3,6 @@ package plugins
 import (
 	"crypto/sha256"
 	"encoding/binary"
-	"strings"
-	"unicode"
 
 	"app/rooms"
 )
@@ -54,7 +52,7 @@ func (Affinity) Present(shown rooms.Shown) any {
 
 // AffinityScore gives two names (in either order, ignoring case and spaces) a score from 1 to 100.
 func AffinityScore(a, b string) int64 {
-	x, y := normalizeName(a), normalizeName(b)
+	x, y := rooms.Fold(a), rooms.Fold(b)
 	if x > y {
 		x, y = y, x
 	}
@@ -65,18 +63,4 @@ func AffinityScore(a, b string) int64 {
 		return raw + 1
 	}
 	return 40 + (raw-15)*60/85
-}
-
-func normalizeName(name string) string {
-	var b strings.Builder
-	for _, c := range name {
-		switch {
-		case unicode.IsSpace(c):
-		case c == 'İ':
-			b.WriteString("i̇")
-		default:
-			b.WriteRune(unicode.ToLower(c))
-		}
-	}
-	return b.String()
 }

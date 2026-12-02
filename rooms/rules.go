@@ -179,17 +179,28 @@ func CheckOpensAt(value string, zone *time.Location, now time.Time) (*time.Time,
 }
 
 // SecretHash hashes a password ignoring case and every space; only the hash is kept.
+// The hash must match the Rust app's byte for byte: production rooms keep it.
 func SecretHash(ctx context.Context, answer string) string {
-	var normalized strings.Builder
-	for _, c := range answer {
+	return secretHash(config.From(ctx).App.Key, answer)
+}
+
+func secretHash(appKey, answer string) string {
+	sum := sha256.Sum256([]byte(appKey + "|secret|" + Fold(answer)))
+	return hex.EncodeToString(sum[:16])
+}
+
+// Fold drops every space and lowercases, so "Strawberry Milk" and "strawberrymilk" compare equal.
+func Fold(text string) string {
+	var b strings.Builder
+	for _, c := range text {
 		switch {
 		case unicode.IsSpace(c):
 		case c == 'İ':
-			normalized.WriteString("i̇")
+			// Rust lowercases İ to two characters...
+			b.WriteString("i̇")
 		default:
-			normalized.WriteRune(unicode.ToLower(c))
+			b.WriteRune(unicode.ToLower(c))
 		}
 	}
-	sum := sha256.Sum256([]byte(config.From(ctx).App.Key + "|secret|" + normalized.String()))
-	return hex.EncodeToString(sum[:16])
+	return b.String()
 }

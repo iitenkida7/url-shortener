@@ -1,9 +1,11 @@
 // Package rooms defines what can be placed in a room. One feature is one plugin: a Plugin validates what the
 // owner places (returning the JSON kept in rooms.data) and what visitors write (a RoomEntry). Plugins never
-// touch the database; handlers take care of saving, ownership, opening rules, limits and reports.
+// touch the database; the rest of this package holds the room rules every plugin shares (codes, visitors,
+// ownership, opening rules, placing, entries and limits), which the handlers apply.
 //
 // To add a plugin: implement Plugin in rooms/plugins/<id>.go, add resources/views/rooms/plugins/<id>/form.html
-// and view.html, register it in Plugins, and add its text to lang/ja.json.
+// and view.html, list both in rooms/partials/plugin_form.html and plugin_view.html, register it in Plugins,
+// and add its text to lang/ja.json.
 package rooms
 
 import (
