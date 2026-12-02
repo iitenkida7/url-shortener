@@ -1,4 +1,4 @@
-package rooms
+package placements
 
 import (
 	"net/http"

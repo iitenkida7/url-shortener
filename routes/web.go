@@ -11,15 +11,17 @@ import (
 	"app/handlers/links"
 	"app/handlers/newrooms"
 	"app/handlers/opens"
+	"app/handlers/placements"
 	"app/handlers/qrcodes"
 	"app/handlers/reports"
 	"app/handlers/robots"
 	"app/handlers/roomcards"
 	"app/handlers/roomfinder"
-	"app/handlers/rooms"
 	"app/handlers/sitecards"
 	"app/handlers/unlocks"
 	"app/middleware"
+	"app/rooms"
+	_ "app/rooms/plugins"
 )
 
 func Web(route *routing.Router, cfg *config.Config) {
@@ -32,9 +34,12 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/{code}/qr.svg", qrcodes.Show)
 		route.Get("/go", roomfinder.Show)
 		route.Get("/check", availability.Show).Middleware(middleware.Throttle{Bucket: "check", Factor: 3})
-		route.Get("/new/{plugin}", newrooms.Create)
-		route.Post("/new/{plugin}", newrooms.Store)
-		route.Post("/{code}", rooms.Store)
+		// One route per plugin: /new/{plugin} would be as specific as /{code}/entry...
+		for _, plugin := range rooms.Catalog() {
+			route.Get("/new/"+plugin.ID, newrooms.Create)
+			route.Post("/new/"+plugin.ID, newrooms.Store)
+		}
+		route.Post("/{code}", placements.Store)
 		route.Post("/{code}/entry", entries.Store)
 		route.Post("/{code}/open", opens.Store)
 		route.Post("/{code}/unlock", unlocks.Store)

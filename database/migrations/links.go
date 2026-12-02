@@ -3,6 +3,7 @@ package migrations
 import (
 	"context"
 
+	"go.laravel.com/db"
 	"go.laravel.com/schema"
 )
 
@@ -15,8 +16,6 @@ func createLinksTable(ctx context.Context) error {
 		table.String("creator").Length(64)
 		table.Integer("clicks").Default(0)
 		table.Boolean("is_active").Default(true)
-		// redirect: a short link to a URL. room: clk.jp/any-word.
-		table.String("kind").Length(16).Default("redirect")
 		table.Timestamps()
 		table.Index("creator", "created_at")
 		table.Index("host")
@@ -38,4 +37,20 @@ func createClicksTable(ctx context.Context) error {
 		table.Timestamps()
 		table.Index("link_id", "created_at")
 	})
+}
+
+// normalizeClickLabels stores device/browser/os as language-neutral keys; early rows were saved in Japanese.
+func normalizeClickLabels(ctx context.Context) error {
+	for _, statement := range []string{
+		"UPDATE clicks SET device = 'mobile' WHERE device = 'スマホ'",
+		"UPDATE clicks SET device = 'desktop' WHERE device = 'PC'",
+		"UPDATE clicks SET device = 'tablet' WHERE device = 'タブレット'",
+		"UPDATE clicks SET browser = 'Other' WHERE browser = 'その他'",
+		"UPDATE clicks SET os = 'Other' WHERE os = 'その他'",
+	} {
+		if _, err := db.Exec(ctx, statement); err != nil {
+			return err
+		}
+	}
+	return nil
 }

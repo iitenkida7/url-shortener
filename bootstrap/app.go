@@ -91,6 +91,31 @@ func viewFuncs(ctx context.Context) template.FuncMap {
 		"appURL":       func() string { return strings.TrimRight(config.From(ctx).App.URL, "/") },
 		"abuseContact": func() string { return services.From(ctx).Shortener.AbuseContact },
 		// markup lets a translation carry trusted tags we wrote ourselves, such as <code>+</code>...
-		"markup": func(html string) template.HTML { return template.HTML(html) },
+		"markup":   func(html string) template.HTML { return template.HTML(html) },
+		"shortURL": func(code string) string { return shortURL(ctx, code) },
+		"statsURL": func(code string) string { return shortURL(ctx, code) + "+" },
+		"withoutScheme": func(link string) string {
+			return strings.TrimPrefix(strings.TrimPrefix(link, "https://"), "http://")
+		},
+		"inc": func(i int) int { return i + 1 },
+		// tilt gives each sticker in a grid a slightly different angle...
+		"tilt":            func(i, cycle int) int { return []int{-6, 5, -3, 6, -5, 4, -4, 3}[i%cycle] },
+		"codeStatusClass": codeStatusClass,
 	}
+}
+
+func shortURL(ctx context.Context, code string) string {
+	return strings.TrimRight(config.From(ctx).App.URL, "/") + "/" + url.PathEscape(code)
+}
+
+func codeStatusClass(status string, peek bool) string {
+	switch {
+	case peek && status == "taken":
+		return "text-ink-2"
+	case status == "free" || status == "yours":
+		return "text-good"
+	case status == "taken" || status == "invalid":
+		return "text-bad"
+	}
+	return "text-muted"
 }

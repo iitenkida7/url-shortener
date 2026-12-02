@@ -1,16 +1,16 @@
-{# 言葉が空いているか。入力のたびに /check から差し替わる（htmx）。 #}
-<p id="code-status" class="mt-2 min-h-5 text-[13px] font-bold {{ 'text-ink-2' if (peek and status == 'taken') else ({'free': 'text-good', 'yours': 'text-good', 'taken': 'text-bad', 'invalid': 'text-bad'}[status] or 'text-muted') }}" aria-live="polite" data-status="{{ status }}">
-  {%- if peek and status == "free" -%}
-    ✓ {{ __("clk.jp/:code is free! Open it and it's yours.", code=code) }}
-  {%- elif peek and status == "taken" -%}
-    👀 {{ __("Someone's room. Take a peek.") }}
-  {%- elif status == "free" -%}
-    ✓ {{ __("clk.jp/:code is free!", code=code) }}
-  {%- elif status == "yours" -%}
-    ✓ {{ __("You already claimed clk.jp/:code.", code=code) }}
-  {%- elif status == "taken" -%}
-    ✗ {{ __("clk.jp/:code is already taken. Try another word.", code=code) }}
-  {%- elif status == "invalid" -%}
-    {{ __("Use letters, numbers, - _ or . (up to 32 characters).") }}
-  {%- endif -%}
+{{/* 言葉が空いているか。入力のたびに /check から差し替わる（htmx）。dict "Status" … "Code" … "Peek" … を渡す。 */}}
+<p id="code-status" class="mt-2 min-h-5 text-[13px] font-bold {{codeStatusClass .Status .Peek}}" aria-live="polite" data-status="{{.Status}}">
+  {{- if and .Peek (eq .Status "free") -}}
+    ✓ {{__ "clk.jp/:code is free! Open it and it's yours." "code" .Code}}
+  {{- else if and .Peek (eq .Status "taken") -}}
+    👀 {{__ "Someone's room. Take a peek."}}
+  {{- else if eq .Status "free" -}}
+    ✓ {{__ "clk.jp/:code is free!" "code" .Code}}
+  {{- else if eq .Status "yours" -}}
+    ✓ {{__ "You already claimed clk.jp/:code." "code" .Code}}
+  {{- else if eq .Status "taken" -}}
+    ✗ {{__ "clk.jp/:code is already taken. Try another word." "code" .Code}}
+  {{- else if eq .Status "invalid" -}}
+    {{__ "Use letters, numbers, - _ or . (up to 32 characters)."}}
+  {{- end -}}
 </p>
